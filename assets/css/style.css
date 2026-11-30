@@ -235,8 +235,9 @@ body.intro-done .hero-figure .screen-glint { animation: glint 4s 0.2s ease-in-ou
 @keyframes glint { 0%,100% { opacity: 0; } 8% { opacity: .9; } 20% { opacity: 0; } }
 
 /* reveal choreography */
-.reveal { opacity: 0; transform: translateY(14px); transition: opacity .8s var(--ease), transform .8s var(--ease); }
-body.intro-done .reveal { opacity: 1; transform: none; }
+/* Hidden only while the intro actually runs: with no JavaScript, the hero shows as normal. */
+.reveal { transition: opacity .8s var(--ease), transform .8s var(--ease); }
+.js body:not(.intro-done) .reveal { opacity: 0; transform: translateY(14px); }
 body.intro-done .reveal.d1 { transition-delay: .08s; }
 body.intro-done .reveal.d2 { transition-delay: .18s; }
 body.intro-done .reveal.d3 { transition-delay: .3s; }
@@ -251,7 +252,8 @@ body.intro-done .reveal.d4 { transition-delay: .42s; }
 }
 .intro-skip:hover { color: var(--ink); }
 body.intro-done .intro-skip { opacity: 0; pointer-events: none; }
-body.intro-running { overflow: hidden; }
+.js body.intro-running { overflow: hidden; }
+html:not(.js) .intro-skip { display: none; }
 
 
 /* ==========================================================

@@ -31,7 +31,9 @@
 
     let seen = false;
     try { seen = sessionStorage.getItem("ct-intro") === "1"; } catch (e) {}
-    if (reduce || seen || !canvas.getContext) { finish(); return; }
+    // automated and headless browsers (crawlers, AI agents, screenshot tools)
+    // get the page straight away, without the intro
+    if (reduce || seen || navigator.webdriver || !canvas.getContext) { finish(); return; }
 
     skip.addEventListener("click", finish);
     window.addEventListener("keydown", function (e) { if (e.key === "Escape") finish(); }, { once: true });
