@@ -16,7 +16,7 @@ Run locally
 python3 -m http.server 8080
 ```
 
-Deploy: push to Vercel (static, `vercel.json` enables clean URLs like `/studio`).
+Deploy: push to Vercel (static, `vercel.json` enables clean URLs like `/studio`). The same repo also deploys a readable copy to Netlify (charlestoriola.netlify.app); `netlify.toml` mirrors the `/fun` redirect there, and every page names www.charlestoriola.com as canonical.
 
 Structure
 

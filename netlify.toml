@@ -1,0 +1,9 @@
+# Netlify serves a readable copy of the site at charlestoriola.netlify.app.
+# Every page's canonical link points to https://www.charlestoriola.com, so
+# search engines credit the main domain. Vercel ignores this file.
+
+# Old /fun links (the page is now /studio), same as vercel.json
+[[redirects]]
+  from = "/fun"
+  to = "/studio"
+  status = 301
