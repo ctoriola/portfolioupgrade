@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seo_meta import BASE, PERSON_ID, jsonld
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
-V = "202611301100"
+V = "202612031430"
 DRAW_V = "202611061439"
 EXT = '<span data-px="ext" data-scale="1.2" data-ink="#2f5bff"></span>'
 
@@ -235,7 +235,7 @@ CASES = [
         kicker="Software · solo build · in progress",
         lede='I got tired of writing during meetings, so I built something to do it for me. A Minute records online and in-person meetings, then writes the minutes, highlights and action points <span class="hl">in clear British English, even when the room spoke Pidgin</span>.',
         desc="Case study: A Minute, a solo-built Chrome extension and web app that turns Nigerian meetings into minutes and action points. By Charles Toriola.",
-        hero=dict(img="a-minute-1.webp", alt="A Minute landing page: Every meeting, minuted. In about a minute."),
+        hero=dict(scene="amin", og="a-minute-1.webp"),
         facts=[("Role", "Solo build, started December 2026"),
                ("Stack", "Next.js · TypeScript · Firebase · Chrome extension (WXT, Manifest V3)"),
                ("AI", "Free: Groq Whisper + Gemini · Pro: AssemblyAI + Claude"),
@@ -250,7 +250,8 @@ CASES = [
             ("In numbers", "STATS"),
         ],
         stats=[("74", "automated tests: 60 unit, 14 against the Firebase emulator"), ("5 s", "crash-safe audio chunks"), ("0", "bots in your call")],
-        gallery=[("a-minute-2.webp", "Features: every word and who said it, minutes, action points", True),
+        gallery=[("a-minute-1.webp", "The live site: Every meeting, minuted. In about a minute.", True),
+                 ("a-minute-2.webp", "Features: every word and who said it, minutes, action points", True),
                  ("a-minute-3.webp", "Pidgin in the room, proper English in the minutes", False),
                  ("a-minute-4.webp", "From call to clarity in three steps", False),
                  ("a-minute-5.webp", "Privacy by design: audio deletes itself, no bot in your call", False),
@@ -334,7 +335,7 @@ def page(c):
     scenes_js = '\n<script src="/assets/js/scenes.js?v=%s"></script>' % V if c["hero"].get("scene") else ""
     title = "%s — Charles Toriola" % c["title"]
     url = "%s/work/%s" % (BASE, c["slug"])
-    img = BASE + ("/assets/img/cases/%s" % c["hero"]["img"] if c["hero"].get("img") else "/assets/img/og.jpg")
+    img = BASE + ("/assets/img/cases/%s" % (c["hero"].get("img") or c["hero"].get("og")) if (c["hero"].get("img") or c["hero"].get("og")) else "/assets/img/og.jpg")
     ld = jsonld({"@type": "CreativeWork", "@id": url + "#work", "name": c["title"], "url": url,
                  "description": c["desc"], "image": img, "genre": "Brand identity" if c["kind"] == "brand" else "Software",
                  "creator": {"@type": "Person", "@id": PERSON_ID, "name": "Charles Toriola", "url": BASE + "/"}})
@@ -395,7 +396,7 @@ def page(c):
 </html>
 """ % dict(title=html.escape(title, quote=False).replace("&amp;", "&amp;"), desc=html.escape(c["desc"]), slug=c["slug"],
            ogtitle=html.escape(c["title"] + " · Charles Toriola"),
-           ogimg=BASE + "/assets/img/cases/%s" % c["hero"]["img"] if c["hero"].get("img") else BASE + "/assets/img/og.jpg", base=BASE, ld=ld,
+           ogimg=BASE + "/assets/img/cases/%s" % (c["hero"].get("img") or c["hero"].get("og")) if (c["hero"].get("img") or c["hero"].get("og")) else BASE + "/assets/img/og.jpg", base=BASE, ld=ld,
            v=V, dv=DRAW_V, icon=icon, scale=scale, kicker=c["kicker"], name=c["name"], lede=c["lede"],
            hero=hero_html(c), facts=facts, secs="\n\n".join(secs), gal=gal,
            nslug=nxt["slug"], nname=nxt["name"], scenes_js=scenes_js)

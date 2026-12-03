@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Silkscreen&family=Young+Serif&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/style.css?v=202611301100">
+<link rel="stylesheet" href="/assets/css/style.css?v=202612031430">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[{"@type":"CreativeWork","@id":"https://www.charlestoriola.com/work/a-minute#work","name":"A Minute","url":"https://www.charlestoriola.com/work/a-minute","description":"Case study: A Minute, a solo-built Chrome extension and web app that turns Nigerian meetings into minutes and action points. By Charles Toriola.","image":"https://www.charlestoriola.com/assets/img/cases/a-minute-1.webp","genre":"Software","creator":{"@type":"Person","@id":"https://www.charlestoriola.com/#person","name":"Charles Toriola","url":"https://www.charlestoriola.com/"}}]}
 </script>
@@ -35,7 +35,16 @@
     <p class="case-lede">I got tired of writing during meetings, so I built something to do it for me. A Minute records online and in-person meetings, then writes the minutes, highlights and action points <span class="hl">in clear British English, even when the room spoke Pidgin</span>.</p>
   </header>
 
-  <figure class="case-hero" style="margin:0"><img src="/assets/img/cases/a-minute-1.webp" width="1200" height="750" alt="A Minute landing page: Every meeting, minuted. In about a minute."></figure>
+  <div class="case-hero"><div class="scene scene-amin" data-scene="amin">
+      <div class="s-logo am-mark"><i></i>A Minute</div>
+      <div class="am-rec"><i></i>REC <b data-time>24:18</b></div>
+      <div class="am-flow">
+        <div class="am-col am-said"><small>What was said</small><div class="am-wave" data-wave aria-hidden="true"></div><div data-said></div></div>
+        <div class="am-arrow" aria-hidden="true"><span data-px="arrowRight" data-scale="2" data-ink="#d6ff3d"></span></div>
+        <div class="am-col am-mins"><small>The minutes</small><div data-mins></div></div>
+      </div>
+      <div class="am-foot"><span>Weekly sales meeting · Google Meet</span><span>Pidgin in · <b>English out</b></span></div>
+        </div></div>
 
   <dl class="case-facts">
       <div><dt>Role</dt><dd>Solo build, started December 2026</dd></div>
@@ -82,6 +91,7 @@
       </div>
     </section>
     <div class="case-gallery">
+      <figure class="full"><img src="/assets/img/cases/a-minute-1.webp" width="1200" height="750" alt="The live site: Every meeting, minuted. In about a minute." loading="lazy"><figcaption>The live site: Every meeting, minuted. In about a minute.</figcaption></figure>
       <figure class="full"><img src="/assets/img/cases/a-minute-2.webp" width="1200" height="750" alt="Features: every word and who said it, minutes, action points" loading="lazy"><figcaption>Features: every word and who said it, minutes, action points</figcaption></figure>
       <figure><img src="/assets/img/cases/a-minute-3.webp" width="1200" height="750" alt="Pidgin in the room, proper English in the minutes" loading="lazy"><figcaption>Pidgin in the room, proper English in the minutes</figcaption></figure>
       <figure><img src="/assets/img/cases/a-minute-4.webp" width="1200" height="750" alt="From call to clarity in three steps" loading="lazy"><figcaption>From call to clarity in three steps</figcaption></figure>
@@ -96,7 +106,8 @@
   </nav>
 </main>
 
-<script src="/assets/js/common.js?v=202611301100"></script>
+<script src="/assets/js/common.js?v=202612031430"></script>
 <script src="/assets/js/draw.js?v=202611061439"></script>
+<script src="/assets/js/scenes.js?v=202612031430"></script>
 </body>
 </html>

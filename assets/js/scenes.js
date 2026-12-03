@@ -220,8 +220,70 @@
       function () { clearInterval(timer); timer = 0; });
   }
 
+  // 07 · A Minute — a Pidgin line is heard on the left, and its decision or
+  // action point is written into the English minutes on the right
+  function sceneAmin(el) {
+    const said = el.querySelector("[data-said]");
+    const mins = el.querySelector("[data-mins]");
+    const wave = el.querySelector("[data-wave]");
+    const clock = el.querySelector("[data-time]");
+    const heights = [30, 55, 80, 45, 95, 60, 35, 70, 50, 85, 40, 65, 90, 55, 30, 75, 45, 60, 85, 40, 55, 70, 35, 50];
+    wave.innerHTML = heights.map(function (h, i) { return '<i style="--h:' + h + '%;--d:' + (i % 6) * -0.15 + 's"></i>'; }).join("");
+    const beats = [
+      ["A", "Adaeze", "#d6ff3d", "Make we use Opay as main from today. Moniepoint na backup.", "", "Decision", "Opay becomes the main POS. Moniepoint is the backup.", ""],
+      ["T", "Tunde", "#8fd6ff", "Transfers for Moniepoint don dey delay since Monday o.", "act", "Action", "Call Moniepoint about delayed transfers", "Ngozi · Tomorrow"],
+      ["E", "Emeka", "#ffbe7a", "I go send the rice price comparison next Friday.", "act", "Action", "Send the rice price comparison", "Emeka · Fri 11 Dec"],
+      ["A", "Adaeze", "#d6ff3d", "Abeg, make we buy December stock before the 15th.", "", "Decision", "December stock to be bought before 15 December.", ""],
+    ];
+    let i = 0, secs = 24 * 60 + 18, running = false, typer = 0, to = 0, tick = 0;
+    const fmt = function () { return pad(Math.floor(secs / 60)) + ":" + pad(secs % 60); };
+    function line(b) {
+      return '<div class="am-line"><span class="who" style="--c:' + b[2] + '">' + b[0] + '</span><span class="txt"><b>' + b[1] + '</b><span data-t></span></span></div>';
+    }
+    function item(b) {
+      const d = document.createElement("div");
+      d.className = "am-item" + (b[4] ? " " + b[4] : "");
+      d.innerHTML = "<em>" + b[5] + "</em><br>" + b[6] + (b[7] ? "<span>" + b[7] + "</span>" : "");
+      return d;
+    }
+    function addItem(b) {
+      mins.appendChild(item(b));
+      while (mins.children.length > 2) mins.firstChild.remove();
+    }
+    function beat() {
+      if (!running) return;
+      const b = beats[i];
+      i = (i + 1) % beats.length;
+      said.innerHTML = line(b);
+      const row = said.firstChild, t = row.querySelector("[data-t]");
+      let k = 0;
+      typer = setInterval(function () {
+        t.textContent = b[3].slice(0, ++k);
+        if (k >= b[3].length) {
+          clearInterval(typer); row.classList.add("done");
+          to = setTimeout(function () { addItem(b); to = setTimeout(beat, 1900); }, 380);
+        }
+      }, 26);
+    }
+    clock.textContent = fmt();
+    if (reduce) {
+      said.innerHTML = line(beats[0]); said.querySelector("[data-t]").textContent = beats[0][3]; said.firstChild.classList.add("done");
+      addItem(beats[0]); addItem(beats[1]);
+      return;
+    }
+    whenVisible(el, function () {
+      if (running) return;
+      running = true; el.classList.add("on");
+      tick = setInterval(function () { secs++; clock.textContent = fmt(); }, 1000);
+      beat();
+    }, function () {
+      running = false; el.classList.remove("on");
+      clearInterval(typer); clearTimeout(to); clearInterval(tick);
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
-    const map = { ppa: scenePPA, ncrypt: sceneNcrypt, vat: sceneVat, ew: sceneEw, school: sceneSchool, pdf: scenePdf };
+    const map = { ppa: scenePPA, ncrypt: sceneNcrypt, vat: sceneVat, ew: sceneEw, school: sceneSchool, pdf: scenePdf, amin: sceneAmin };
     document.querySelectorAll("[data-scene]").forEach(function (el) {
       const fn = map[el.getAttribute("data-scene")];
       if (fn) fn(el);
