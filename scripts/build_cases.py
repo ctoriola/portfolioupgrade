@@ -230,6 +230,32 @@ CASES = [
                  ("ncrypt-3.webp", "How it works, and recent guest uploads (still locked)", False)],
     ),
     dict(
+        slug="a-minute", kind="dev", name="A Minute", short="A Minute",
+        title="A Minute",
+        kicker="Software · in progress",
+        lede='Records online and in-person meetings, then writes the minutes, highlights and action points <span class="hl">in clear British English, even when the room spoke Pidgin</span>.',
+        desc="Case study: A Minute, a Chrome extension and web app that turns Nigerian meetings into minutes and action points. By Charles Toriola.",
+        hero=dict(img="a-minute-1.webp", alt="A Minute landing page: Every meeting, minuted. In about a minute."),
+        facts=[("Stack", "Next.js · TypeScript · Firebase · Chrome extension (WXT, Manifest V3)"),
+               ("AI", "Free: Groq Whisper + Gemini · Pro: AssemblyAI + Claude"),
+               ("Status", "In progress, started December 2026"),
+               ("Live", ext("https://aminute-web.vercel.app"))],
+        sections=[
+            ("The problem", """<p>Someone always has to take the minutes. In Nigerian meetings the room moves between English, Pidgin and a little Yoruba, Igbo or Hausa, and most meeting tools expect standard English and join the call as a bot everyone can see.</p>"""),
+            ("What it does", """<ul><li>Record an online meeting from a <span class="hl">Chrome extension, with no bot in the call</span>, record in person, or upload an MP3, M4A or WAV.</li><li>Get a summary, minutes by topic, decisions, open questions and <span class="hl">action points with real due dates</span>: "by next Friday" becomes a date.</li><li>Meaning is kept, not word-for-word: Pidgin in the room, proper English in the minutes, with the original line kept as a quote.</li><li>Name the speakers, then export to Word or PDF, email the minutes, or send them on through a signed webhook.</li></ul>"""),
+            ("How it's built", """<p>A pnpm monorepo: a <span class="hl">Next.js</span> dashboard and API on Vercel, a <span class="hl">Chrome extension</span> (WXT, React, Manifest V3) and shared zod schemas that both sides validate against.</p>
+<ul><li>The extension records the meeting tab and your microphone as separate tracks, so the transcript knows what was you. Audio is saved in 5-second chunks, so a crash or a closed popup loses seconds, not the meeting.</li><li>Uploads go straight to a private Backblaze B2 bucket through short-lived links, and retry when you're back online.</li><li>Free mode transcribes with Groq Whisper and writes with Gemini; Pro mode uses AssemblyAI and Claude. Whisper's phantom "thank you" lines are cleaned out.</li><li>Sign-in is a 6-digit email code. Firestore rules are tested so one user can never read another's meetings, and audio deletes itself after 3, 7 or 30 days.</li></ul>"""),
+            ("Where it stands", """<p>The web app, the extension and the processing pipeline are built and tested. Next come the first live runs with real providers and real Google Meet and Zoom calls, then Pro mode, which the site already marks as coming soon.</p>"""),
+            ("In numbers", "STATS"),
+        ],
+        stats=[("74", "automated tests: 60 unit, 14 against the Firebase emulator"), ("5 s", "crash-safe audio chunks"), ("0", "bots in your call")],
+        gallery=[("a-minute-2.webp", "Features: every word and who said it, minutes, action points", True),
+                 ("a-minute-3.webp", "Pidgin in the room, proper English in the minutes", False),
+                 ("a-minute-4.webp", "From call to clarity in three steps", False),
+                 ("a-minute-5.webp", "Privacy by design: audio deletes itself, no bot in your call", False),
+                 ("a-minute-6.webp", "Free mode now, Pro mode coming soon", False)],
+    ),
+    dict(
         slug="school-management", kind="dev", name="Wepluz School Manager", short="Wepluz School Manager",
         title="Wepluz School Manager",
         kicker="Software · overhaul",
@@ -260,7 +286,8 @@ CASES = [
 ]
 
 CODE = {"pitchperfectai": "synoptic-webapp", "pdf-to-slides": "pdf.pptx", "vatclear": "taxapp",
-        "lyrics-to-easyworship": "ewschedule", "ncrypt": "ncrypt2", "school-management": "wepluzsms"}
+        "lyrics-to-easyworship": "ewschedule", "ncrypt": "ncrypt2", "school-management": "wepluzsms",
+        "a-minute": "aminute"}
 
 ORDER = [c["slug"] for c in CASES]
 BY = {c["slug"]: c for c in CASES}
