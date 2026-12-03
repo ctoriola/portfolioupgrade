@@ -232,20 +232,21 @@ CASES = [
     dict(
         slug="a-minute", kind="dev", name="A Minute", short="A Minute",
         title="A Minute",
-        kicker="Software · in progress",
-        lede='Records online and in-person meetings, then writes the minutes, highlights and action points <span class="hl">in clear British English, even when the room spoke Pidgin</span>.',
-        desc="Case study: A Minute, a Chrome extension and web app that turns Nigerian meetings into minutes and action points. By Charles Toriola.",
+        kicker="Software · solo build · in progress",
+        lede='I got tired of writing during meetings, so I built something to do it for me. A Minute records online and in-person meetings, then writes the minutes, highlights and action points <span class="hl">in clear British English, even when the room spoke Pidgin</span>.',
+        desc="Case study: A Minute, a solo-built Chrome extension and web app that turns Nigerian meetings into minutes and action points. By Charles Toriola.",
         hero=dict(img="a-minute-1.webp", alt="A Minute landing page: Every meeting, minuted. In about a minute."),
-        facts=[("Stack", "Next.js · TypeScript · Firebase · Chrome extension (WXT, Manifest V3)"),
+        facts=[("Role", "Solo build, started December 2026"),
+               ("Stack", "Next.js · TypeScript · Firebase · Chrome extension (WXT, Manifest V3)"),
                ("AI", "Free: Groq Whisper + Gemini · Pro: AssemblyAI + Claude"),
-               ("Status", "In progress, started December 2026"),
                ("Live", ext("https://aminute-web.vercel.app"))],
         sections=[
-            ("The problem", """<p>Someone always has to take the minutes. In Nigerian meetings the room moves between English, Pidgin and a little Yoruba, Igbo or Hausa, and most meeting tools expect standard English and join the call as a bot everyone can see.</p>"""),
+            ("Why I built it", """<p>Someone always has to take the minutes, and at work that someone was usually me: <span class="hl">writing instead of listening</span>. Our meetings move between English, Pidgin and a little Yoruba, Igbo or Hausa, and most meeting tools expect standard English and join the call as a bot everyone can see.</p>
+<p>I didn't build it for mass appeal. I built it to get my meetings back, and to see how far I could take a <span class="hl">solo build</span>: a browser extension, a web app and an AI pipeline, designed, built and secured by one person.</p>"""),
             ("What it does", """<ul><li>Record an online meeting from a <span class="hl">Chrome extension, with no bot in the call</span>, record in person, or upload an MP3, M4A or WAV.</li><li>Get a summary, minutes by topic, decisions, open questions and <span class="hl">action points with real due dates</span>: "by next Friday" becomes a date.</li><li>Meaning is kept, not word-for-word: Pidgin in the room, proper English in the minutes, with the original line kept as a quote.</li><li>Name the speakers, then export to Word or PDF, email the minutes, or send them on through a signed webhook.</li></ul>"""),
             ("How it's built", """<p>A pnpm monorepo: a <span class="hl">Next.js</span> dashboard and API on Vercel, a <span class="hl">Chrome extension</span> (WXT, React, Manifest V3) and shared zod schemas that both sides validate against.</p>
 <ul><li>The extension records the meeting tab and your microphone as separate tracks, so the transcript knows what was you. Audio is saved in 5-second chunks, so a crash or a closed popup loses seconds, not the meeting.</li><li>Uploads go straight to a private Backblaze B2 bucket through short-lived links, and retry when you're back online.</li><li>Free mode transcribes with Groq Whisper and writes with Gemini; Pro mode uses AssemblyAI and Claude. Whisper's phantom "thank you" lines are cleaned out.</li><li>Sign-in is a 6-digit email code. Firestore rules are tested so one user can never read another's meetings, and audio deletes itself after 3, 7 or 30 days.</li></ul>"""),
-            ("Where it stands", """<p>The web app, the extension and the processing pipeline are built and tested. Next come the first live runs with real providers and real Google Meet and Zoom calls, then Pro mode, which the site already marks as coming soon.</p>"""),
+            ("Where it stands", """<p>The web app, the extension and the processing pipeline are built and tested. Next come the first live runs on my own meetings, with real providers and real Google Meet and Zoom calls, then Pro mode, which the site already marks as coming soon.</p>"""),
             ("In numbers", "STATS"),
         ],
         stats=[("74", "automated tests: 60 unit, 14 against the Firebase emulator"), ("5 s", "crash-safe audio chunks"), ("0", "bots in your call")],
