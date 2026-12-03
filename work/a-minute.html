@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Minute — Charles Toriola</title>
+<meta name="description" content="Case study: A Minute, a Chrome extension and web app that turns Nigerian meetings into minutes and action points. By Charles Toriola.">
+<meta name="theme-color" content="#f1f1f1">
+<link rel="canonical" href="https://www.charlestoriola.com/work/a-minute">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<meta property="og:type" content="article">
+<meta property="og:title" content="A Minute · Charles Toriola">
+<meta property="og:description" content="Case study: A Minute, a Chrome extension and web app that turns Nigerian meetings into minutes and action points. By Charles Toriola.">
+<meta property="og:url" content="https://www.charlestoriola.com/work/a-minute">
+<meta property="og:image" content="https://www.charlestoriola.com/assets/img/cases/a-minute-1.webp">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Silkscreen&family=Young+Serif&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/style.css?v=202611301100">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"CreativeWork","@id":"https://www.charlestoriola.com/work/a-minute#work","name":"A Minute","url":"https://www.charlestoriola.com/work/a-minute","description":"Case study: A Minute, a Chrome extension and web app that turns Nigerian meetings into minutes and action points. By Charles Toriola.","image":"https://www.charlestoriola.com/assets/img/cases/a-minute-1.webp","genre":"Software","creator":{"@type":"Person","@id":"https://www.charlestoriola.com/#person","name":"Charles Toriola","url":"https://www.charlestoriola.com/"}}]}
+</script>
+</head>
+<body data-page="studio" class="case-page">
+
+<main class="case-wrap">
+  <a class="case-back" href="/studio"><span data-px="arrowLeft" data-scale="1.6"></span>back to studio</a>
+
+  <header class="case-head">
+    <div>
+      <p class="case-kicker"><span data-px="windowOut" data-scale="1"></span>Case study · Software · in progress</p>
+      <h1>A Minute</h1>
+    </div>
+    <p class="case-lede">Records online and in-person meetings, then writes the minutes, highlights and action points <span class="hl">in clear British English, even when the room spoke Pidgin</span>.</p>
+  </header>
+
+  <figure class="case-hero" style="margin:0"><img src="/assets/img/cases/a-minute-1.webp" width="1200" height="750" alt="A Minute landing page: Every meeting, minuted. In about a minute."></figure>
+
+  <dl class="case-facts">
+      <div><dt>Stack</dt><dd>Next.js · TypeScript · Firebase · Chrome extension (WXT, Manifest V3)</dd></div>
+      <div><dt>AI</dt><dd>Free: Groq Whisper + Gemini · Pro: AssemblyAI + Claude</dd></div>
+      <div><dt>Status</dt><dd>In progress, started December 2026</dd></div>
+      <div><dt>Live</dt><dd><a href="https://aminute-web.vercel.app" target="_blank" rel="noopener">aminute-web.vercel.app<span data-px="ext" data-scale="1.2" data-ink="#2f5bff"></span></a><br><a href="https://github.com/ctoriola/aminute" target="_blank" rel="noopener">Source on GitHub<span data-px="ext" data-scale="1.2" data-ink="#2f5bff"></span></a></dd></div>
+  </dl>
+
+  <div class="case-body">
+    <section class="case-sec">
+      <h2><small>01</small>The problem</h2>
+      <div>
+<p>Someone always has to take the minutes. In Nigerian meetings the room moves between English, Pidgin and a little Yoruba, Igbo or Hausa, and most meeting tools expect standard English and join the call as a bot everyone can see.</p>
+      </div>
+    </section>
+
+    <section class="case-sec">
+      <h2><small>02</small>What it does</h2>
+      <div>
+<ul><li>Record an online meeting from a <span class="hl">Chrome extension, with no bot in the call</span>, record in person, or upload an MP3, M4A or WAV.</li><li>Get a summary, minutes by topic, decisions, open questions and <span class="hl">action points with real due dates</span>: "by next Friday" becomes a date.</li><li>Meaning is kept, not word-for-word: Pidgin in the room, proper English in the minutes, with the original line kept as a quote.</li><li>Name the speakers, then export to Word or PDF, email the minutes, or send them on through a signed webhook.</li></ul>
+      </div>
+    </section>
+
+    <section class="case-sec">
+      <h2><small>03</small>How it's built</h2>
+      <div>
+<p>A pnpm monorepo: a <span class="hl">Next.js</span> dashboard and API on Vercel, a <span class="hl">Chrome extension</span> (WXT, React, Manifest V3) and shared zod schemas that both sides validate against.</p>
+<ul><li>The extension records the meeting tab and your microphone as separate tracks, so the transcript knows what was you. Audio is saved in 5-second chunks, so a crash or a closed popup loses seconds, not the meeting.</li><li>Uploads go straight to a private Backblaze B2 bucket through short-lived links, and retry when you're back online.</li><li>Free mode transcribes with Groq Whisper and writes with Gemini; Pro mode uses AssemblyAI and Claude. Whisper's phantom "thank you" lines are cleaned out.</li><li>Sign-in is a 6-digit email code. Firestore rules are tested so one user can never read another's meetings, and audio deletes itself after 3, 7 or 30 days.</li></ul>
+      </div>
+    </section>
+
+    <section class="case-sec">
+      <h2><small>04</small>Where it stands</h2>
+      <div>
+<p>The web app, the extension and the processing pipeline are built and tested. Next come the first live runs with real providers and real Google Meet and Zoom calls, then Pro mode, which the site already marks as coming soon.</p>
+      </div>
+    </section>
+
+    <section class="case-sec">
+      <h2><small>05</small>In numbers</h2>
+      <div>
+<div class="case-stats"><div><b>74</b><span>automated tests: 60 unit, 14 against the Firebase emulator</span></div><div><b>5 s</b><span>crash-safe audio chunks</span></div><div><b>0</b><span>bots in your call</span></div></div>
+      </div>
+    </section>
+    <div class="case-gallery">
+      <figure class="full"><img src="/assets/img/cases/a-minute-2.webp" width="1200" height="750" alt="Features: every word and who said it, minutes, action points" loading="lazy"><figcaption>Features: every word and who said it, minutes, action points</figcaption></figure>
+      <figure><img src="/assets/img/cases/a-minute-3.webp" width="1200" height="750" alt="Pidgin in the room, proper English in the minutes" loading="lazy"><figcaption>Pidgin in the room, proper English in the minutes</figcaption></figure>
+      <figure><img src="/assets/img/cases/a-minute-4.webp" width="1200" height="750" alt="From call to clarity in three steps" loading="lazy"><figcaption>From call to clarity in three steps</figcaption></figure>
+      <figure><img src="/assets/img/cases/a-minute-5.webp" width="1200" height="750" alt="Privacy by design: audio deletes itself, no bot in your call" loading="lazy"><figcaption>Privacy by design: audio deletes itself, no bot in your call</figcaption></figure>
+      <figure><img src="/assets/img/cases/a-minute-6.webp" width="1200" height="750" alt="Free mode now, Pro mode coming soon" loading="lazy"><figcaption>Free mode now, Pro mode coming soon</figcaption></figure>
+    </div>
+  </div>
+
+  <nav class="case-next" aria-label="Next case study">
+    <div><small>Next case study</small><a class="next" href="/work/school-management">Wepluz School Manager<span data-px="arrowRight" data-scale="2.4"></span></a></div>
+    <a class="mail link" href="mailto:toriola333@gmail.com">toriola333@gmail.com<span data-px="ext" data-scale="1.4" data-ink="#2f5bff"></span></a>
+  </nav>
+</main>
+
+<script src="/assets/js/common.js?v=202611301100"></script>
+<script src="/assets/js/draw.js?v=202611061439"></script>
+</body>
+</html>
