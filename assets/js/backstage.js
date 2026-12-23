@@ -19,10 +19,43 @@
     } catch (e) { throw new Error("Can't reach Backstage. Check your connection."); }
     let data = {};
     try { data = await res.json(); } catch (e) {}
-    if (!res.ok) { const err = new Error(data.error || "Something went wrong."); err.status = res.status; throw err; }
+    if (!res.ok) {
+      const err = new Error(data.error || "Something went wrong."); err.status = res.status;
+      // the session ran out while working: back to the lock screen
+      if (res.status === 401 && action.indexOf("auth.") !== 0) document.dispatchEvent(new CustomEvent("backstage:expired"));
+      throw err;
+    }
     return data;
   }
-  window.Backstage = { rpc: rpc };
+
+  // ---------- sound effects: tiny synthesised blips, off unless switched on ----------
+  const SOUNDS = {
+    open: [[523, 0], [784, 0.06]], close: [[659, 0], [440, 0.06]], pop: [[880, 0], [1175, 0.04]],
+    bin: [[300, 0], [180, 0.07], [110, 0.14]], unlock: [[523, 0], [659, 0.09], [784, 0.18], [1047, 0.27]],
+    error: [[220, 0], [175, 0.1]],
+  };
+  let audio = null;
+  function soundOn() { return store.get("bs-sound") === "on"; }
+  function sound(name) {
+    if (!soundOn() || !SOUNDS[name]) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = audio.currentTime + 0.01;
+      SOUNDS[name].forEach(function (n) {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = name === "error" ? "square" : "triangle";
+        o.frequency.value = n[0];
+        g.gain.setValueAtTime(0.0001, t0 + n[1]);
+        g.gain.exponentialRampToValueAtTime(0.12, t0 + n[1] + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + n[1] + 0.16);
+        o.connect(g); g.connect(audio.destination);
+        o.start(t0 + n[1]); o.stop(t0 + n[1] + 0.18);
+      });
+    } catch (e) {}
+  }
+  function setSound(on) { store.set("bs-sound", on ? "on" : "off"); if (on) sound("pop"); }
+
+  window.Backstage = { rpc: rpc, sound: sound, soundOn: soundOn, setSound: setSound, store: store };
 
   const lock = $("lock"), desk = $("desk"), padlock = $("padlock"), msg = $("msg");
   const stepEmail = $("step-email"), stepCode = $("step-code");
@@ -103,7 +136,7 @@
       await rpc("auth.verifyCode", { email: email, code: code() });
       say(""); unlock();
     } catch (e) {
-      say(e.message, true);
+      say(e.message, true); sound("error");
       codeBox.classList.remove("shake"); void codeBox.offsetWidth; codeBox.classList.add("shake");
       digits.forEach(function (d) { d.disabled = false; });
       setTimeout(function () { clearDigits(); codeBox.classList.remove("shake"); digits[0].focus(); }, 450);
@@ -114,7 +147,7 @@
   // ---------- in and out ----------
   function unlock() {
     clearInterval(resendTimer);
-    padlock.classList.remove("waiting"); padlock.classList.add("unlocked");
+    padlock.classList.remove("waiting"); padlock.classList.add("unlocked"); sound("unlock");
     setTimeout(showDesk, 750);
   }
   function showDesk() {
@@ -122,6 +155,7 @@
     document.dispatchEvent(new CustomEvent("backstage:open"));
   }
   function showLock() {
+    document.dispatchEvent(new CustomEvent("backstage:close"));
     desk.hidden = true; lock.hidden = false;
     padlock.classList.remove("unlocked", "waiting");
     stepCode.hidden = true; stepEmail.hidden = false;
@@ -130,7 +164,11 @@
   }
   $("signout").addEventListener("click", async function () {
     try { await rpc("auth.signOut"); } catch (e) {}
-    showLock();
+    showLock(); say("Signed out. See you soon.");
+  });
+  document.addEventListener("backstage:expired", function () {
+    if (desk.hidden) return;
+    showLock(); say("Your session ended. Sign in again to carry on.", true);
   });
 
   rpc("auth.me").then(function (r) { r.signedIn ? showDesk() : showLock(); }).catch(function (e) { showLock(); say(e.message, true); });

@@ -5,6 +5,8 @@ import { readJson, send, clientIp, originOf } from "./_lib/http.js";
 import { readSession } from "./_lib/session.js";
 import * as auth from "./_lib/actions/auth.js";
 import { health } from "./_lib/actions/health.js";
+import * as notes from "./_lib/actions/notes.js";
+import * as desk from "./_lib/actions/desk.js";
 
 // public: anyone may call; admin: needs a valid session
 const ACTIONS = {
@@ -13,6 +15,13 @@ const ACTIONS = {
   "auth.me": { run: auth.me, access: "public" },
   "auth.signOut": { run: auth.signOut, access: "public" },
   health: { run: health, access: "public" },
+  "desk.summary": { run: desk.summary, access: "admin" },
+  "notes.list": { run: notes.list, access: "admin" },
+  "notes.save": { run: notes.save, access: "admin" },
+  "notes.remove": { run: notes.remove, access: "admin" },
+  "notes.restore": { run: notes.restore, access: "admin" },
+  "notes.bin": { run: notes.bin, access: "admin" },
+  "notes.emptyBin": { run: notes.emptyBin, access: "admin" },
 };
 
 export default async function handler(req, res) {
