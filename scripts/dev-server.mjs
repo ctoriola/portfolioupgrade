@@ -23,7 +23,7 @@ const { default: rpc } = await import("../api/rpc.js");
 const { outbox } = await import("../api/_lib/email.js");
 const vercel = JSON.parse(fs.readFileSync(path.join(ROOT, "vercel.json"), "utf8"));
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".mp4": "video/mp4", ".txt": "text/plain", ".xml": "application/xml" };
-const HIDDEN = /^\/(api\/_lib|node_modules|\.git|tests|data)\b/;
+const HIDDEN = /^\/(api\/_lib|node_modules|\.git|tests)\b/;
 
 function headersFor(urlPath) {
   const out = {};

@@ -200,3 +200,53 @@ test("Firestore driver signs a valid Google token request with the service accou
     assert.ok(seen[1].startsWith("https://firestore.googleapis.com/v1/projects/demo/databases/(default)/documents/x/"));
   } finally { globalThis.fetch = realFetch; Object.assign(config, { dbDriver: "memory" }); }
 });
+
+// ---------------------------------------------------------------- desktop: notes and badges
+const signedIn = () => COOKIE + "=" + makeSession("owner@example.com");
+
+test("admin actions refuse anyone without a session", async () => {
+  for (const a of ["desk.summary", "notes.list", "notes.save", "notes.remove", "notes.bin", "notes.emptyBin"]) {
+    const r = await call(a, { text: "x" });
+    assert.equal(r.status, 401, a);
+  }
+});
+
+test("notes: create, edit, move, bin, restore, empty; input is cleaned up", async () => {
+  const c = { cookie: signedIn() };
+  const made = await call("notes.save", { text: "Call FIPCO", color: "purple", x: 7, y: -2 }, c);
+  assert.equal(made.status, 200);
+  const n = made.data.note;
+  assert.deepEqual([n.color, n.x, n.y], ["yellow", 1, 0]); // unknown colour -> yellow, position clamped
+  const long = await call("notes.save", { id: n.id, text: "z".repeat(5000), color: "pink", x: 0.4, y: 0.3 }, c);
+  assert.equal(long.data.note.text.length, 2000);
+  assert.equal((await call("notes.list", {}, c)).data.notes.length, 1);
+  await call("notes.remove", { id: n.id }, c);
+  assert.equal((await call("notes.list", {}, c)).data.notes.length, 0);
+  assert.equal((await call("notes.bin", {}, c)).data.notes.length, 1);
+  assert.equal((await call("desk.summary", {}, c)).data.bin, 1);
+  assert.equal((await call("notes.save", { id: n.id, text: "edit in bin" }, c)).status, 404);
+  await call("notes.restore", { id: n.id }, c);
+  assert.equal((await call("notes.list", {}, c)).data.notes[0].color, "pink");
+  await call("notes.remove", { id: n.id }, c);
+  assert.equal((await call("notes.emptyBin", {}, c)).data.removed, 1);
+  assert.equal((await call("notes.bin", {}, c)).data.notes.length, 0);
+});
+
+test("the bin forgets notes after 30 days, and there's a cap of 40 notes", async () => {
+  const c = { cookie: signedIn() };
+  const old = (await call("notes.save", { text: "old" }, c)).data.note;
+  await call("notes.remove", { id: old.id }, c);
+  await db().merge("notes", old.id, { deletedAt: Date.now() - 31 * 864e5 });
+  assert.equal((await call("notes.bin", {}, c)).data.notes.length, 0);
+  assert.equal(await db().get("notes", old.id), null);
+  for (let i = 0; i < 40; i++) await db().set("notes", "n" + i, { text: "", color: "yellow", x: 0, y: 0, createdAt: i, deletedAt: null });
+  assert.equal((await call("notes.save", { text: "one too many" }, c)).status, 400);
+});
+
+test("badges count unread messages and pending testimonials", async () => {
+  await db().set("messages", "m1", { read: false });
+  await db().set("messages", "m2", { read: true });
+  await db().set("submissions", "s1", { status: "pending" });
+  const r = await call("desk.summary", {}, { cookie: signedIn() });
+  assert.deepEqual([r.data.unread, r.data.pending], [1, 1]);
+});

@@ -12,8 +12,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Silkscreen&family=Young+Serif&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/style.css?v=202612231200">
-<link rel="stylesheet" href="/assets/css/backstage.css?v=202612231200">
+<link rel="stylesheet" href="/assets/css/style.css?v=202612231800">
+<link rel="stylesheet" href="/assets/css/backstage.css?v=202612231800">
 </head>
 <body data-page="backstage" class="backstage-page">
 
@@ -51,22 +51,30 @@
     <p class="bs-msg" id="msg" role="status" aria-live="polite"></p>
   </section>
 
-  <!-- the desktop (apps arrive in the next phases) -->
+  <!-- the desktop -->
   <section class="bs-desk" id="desk" aria-label="Backstage desktop" hidden>
     <header class="bs-bar">
       <span class="bs-bar-name"><span data-px="folderOpen" data-scale="1"></span>Backstage</span>
+      <button class="bs-pill" type="button" id="bar-status" aria-label="Open Status"><i></i><span>Loading status…</span></button>
       <span class="bs-bar-right">
         <span class="bs-clock"><span data-abuja-time>--:--</span> Abuja</span>
+        <button class="bs-icon-btn" type="button" id="sound" aria-pressed="false" aria-label="Sound effects: off"><span data-px="speakerOff" data-scale="1.6"></span></button>
+        <button class="bs-icon-btn bs-help" type="button" id="help" aria-label="Keyboard shortcuts">?</button>
         <button class="bs-link" type="button" id="signout">Sign out</button>
       </span>
     </header>
     <div class="bs-desk-body" id="desk-body">
-      <p class="bs-hello" id="hello">You're in.</p>
+      <div class="bs-hello" aria-live="polite"><p id="hello"></p><span>Pick an app, or press ? for shortcuts.</span></div>
+      <div class="bs-apps" id="apps" role="list" aria-label="Apps"></div>
+      <div class="bs-notes" id="notes" aria-label="Sticky notes"></div>
     </div>
+    <div class="bs-toast" id="toast" role="status" aria-live="polite" hidden></div>
   </section>
 </main>
 
-<script src="/assets/js/common.js?v=202612231200"></script>
-<script src="/assets/js/backstage.js?v=202612231200"></script>
+<script src="/assets/js/common.js?v=202612231800"></script>
+<script src="/assets/js/desk.js?v=202612231800"></script>
+<script src="/assets/js/backstage.js?v=202612231800"></script>
+<script src="/assets/js/backstage-desk.js?v=202612231800"></script>
 </body>
 </html>
