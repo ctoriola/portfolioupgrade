@@ -1,6 +1,6 @@
 // The status light: what the site says about Charles's availability.
 // Lives in data/status.json and is written into about.html, index.html and
-// llms.txt. Every change is one commit; Booked flips back to Open by itself
+// llms.txt. Every change is one commit; Booked and On a break flip back to Open by itself
 // the day after its date (Abuja time), via the daily job in api/cron.js.
 import { HttpError } from "./config.js";
 import { db } from "./db.js";
@@ -9,7 +9,8 @@ import { replaceBlock } from "./markers.js";
 import { renderStatusAbout, renderStatusHome, renderAvailability, statusLabel } from "./render.js";
 import { token } from "./crypto.js";
 
-export const STATES = ["open", "booked", "heads-down"];
+export const STATES = ["open", "booked", "heads-down", "break"];
+const DATED = ["booked", "break"];
 export const NOTE_MAX = 90;
 const FILES = ["data/status.json", "about.html", "index.html", "llms.txt"];
 
@@ -21,14 +22,14 @@ const addDays = (iso, n) => new Date(Date.parse(iso + "T12:00:00Z") + n * 864e5)
 
 export function clean(input, now = Date.now()) {
   const state = String(input.state || "");
-  if (!STATES.includes(state)) throw new HttpError(400, "Pick Open, Booked or Heads down.");
+  if (!STATES.includes(state)) throw new HttpError(400, "Pick Open, Booked, Heads down or On a break.");
   const note = String(input.note || "").replace(/\s+/g, " ").trim();
   if (note.length > NOTE_MAX) throw new HttpError(400, "Keep the note to " + NOTE_MAX + " characters.");
   let until = null;
-  if (state === "booked") {
+  if (DATED.includes(state)) {
     until = String(input.until || "");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || isNaN(Date.parse(until + "T12:00:00Z")) || addDays(until, 0) !== until)
-      throw new HttpError(400, "Pick the date you're booked until.");
+      throw new HttpError(400, state === "break" ? "Pick the last day of your break." : "Pick the date you're booked until.");
     const today = abujaToday(now);
     if (until < today) throw new HttpError(400, "That date has already passed.");
     if (until > addDays(today, 730)) throw new HttpError(400, "Pick a date within the next two years.");
@@ -68,12 +69,12 @@ export async function history(limit = 6) {
   return rows.filter((r) => r.kind === "status").slice(0, limit).map((r) => ({ at: r.at, summary: r.summary, url: r.url, by: r.by }));
 }
 
-// Called daily: once a booking's date has passed, go back to Open
+// Called daily: once a booking's or a break's date has passed, go back to Open
 export async function revertIfDue(now = Date.now()) {
   const cur = await currentStatus();
   const today = abujaToday(now);
-  if (cur.state !== "booked" || !cur.until || cur.until >= today) return { changed: false, status: cur };
+  if (!DATED.includes(cur.state) || !cur.until || cur.until >= today) return { changed: false, status: cur };
   const next = { state: "open", until: null, note: "" };
-  const out = await publishStatus(next, { now, by: "Back to Open automatically: the booking ended " + cur.until + "." });
+  const out = await publishStatus(next, { now, by: "Back to Open automatically: the " + (cur.state === "break" ? "break" : "booking") + " ended " + cur.until + "." });
   return { changed: !out.unchanged, status: next, sha: out.sha };
 }

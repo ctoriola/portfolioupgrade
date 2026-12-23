@@ -33,13 +33,14 @@
   function statusText(s) {
     if (!s) return "Status unknown";
     if (s.state === "booked" && s.until) { const d = s.until.split("-"); return "Booked until " + (+d[2]) + " " + MONTHS[+d[1] - 1]; }
+    if (s.state === "break" && s.until) { const d = s.until.split("-"); return "On a break until " + (+d[2]) + " " + MONTHS[+d[1] - 1]; }
     if (s.state === "heads-down") return "Heads down";
     return "Open to work";
   }
-  const LIGHT = { open: "g", booked: "a", "heads-down": "r" };
+  const LIGHT = { open: "g", booked: "a", "heads-down": "r", break: "" }; // on a break: the lights are off
   const INSIDE = "#191919"; // icons are drawn as light outlines with dark insides on the dark desk
   function trafficSVG(state, scale) {
-    const lit = LIGHT[state] || "g", pal = {};
+    const lit = state in LIGHT ? LIGHT[state] : "g", pal = {};
     ["r", "a", "g"].forEach(function (c) { if (c !== lit) pal[c] = "#3a3a3a"; });
     pal.o = INSIDE;
     return PX.pixelSVG(PX.ICONS.trafficLight, scale, { palette: pal });
@@ -69,17 +70,19 @@
   const nice = (iso) => { const d = String(iso || "").split("-"); return d.length === 3 ? (+d[2]) + " " + MONTHS[+d[1] - 1] : ""; };
   const trimDot = (t) => String(t || "").replace(/[.\s]+$/, "");
   function aboutLine(s) {
-    const lead = s.state === "booked" && s.until ? "Booked until " + nice(s.until) : s.state === "heads-down" ? "Heads down on current work" : "Open to contract and freelance work";
+    const lead = s.state === "booked" && s.until ? "Booked until " + nice(s.until) : s.state === "break" && s.until ? "On a break until " + nice(s.until) : s.state === "heads-down" ? "Heads down on current work" : "Open to contract and freelance work";
     return lead + (s.note ? " · " + trimDot(s.note) : "") + " · " + new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" }).format(new Date()) + " in Abuja (WAT, GMT+1)";
   }
   function homeLine(s) {
     if (s.state === "booked" && s.until) return "Booked until " + nice(s.until) + " and planning what comes next, from Abuja (WAT, GMT+1). Email is the fastest way to reach me.";
+    if (s.state === "break" && s.until) return "On a break until " + nice(s.until) + ", from Abuja (WAT, GMT+1). Email still reaches me, and I'll reply when I'm back.";
     if (s.state === "heads-down") return "Heads down on current work right now, from Abuja (WAT, GMT+1). Email still reaches me, just a little slower.";
     return "Open to contract and freelance work, from Abuja (WAT, GMT+1). Email is the fastest way to reach me.";
   }
   const sameStatus = (a, b) => !!a && !!b && a.state === b.state && (a.until || null) === (b.until || null) && (a.note || "") === (b.note || "");
   const plusDays = (iso, n) => new Date(Date.parse(iso + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
-  const CHOICES = [["open", "Open to work", "Taking on new projects"], ["booked", "Booked until…", "Busy until a date, then back to Open by itself"], ["heads-down", "Heads down", "Busy, no end date, replies may be slower"]];
+  const CHOICES = [["open", "Open to work", "Taking on new projects"], ["booked", "Booked until…", "Busy until a date, then back to Open by itself"], ["heads-down", "Heads down", "Busy, no end date, replies may be slower"], ["break", "On a break", "Away until a date, then back to Open by itself"]];
+  const DATED = ["booked", "break"];
   let publishing = false;
 
   async function openStatus() {
@@ -102,7 +105,7 @@
       '<div class="bs-choices" role="radiogroup" aria-label="Status">' + CHOICES.map(function (c) {
         return '<button type="button" role="radio" class="bs-choice is-' + c[0] + '" data-state="' + c[0] + '"><i></i><b>' + c[1] + "</b><span>" + c[2] + "</span></button>";
       }).join("") + "</div>" +
-      '<label class="bs-field" data-for="booked"><span>Booked until</span><input type="date" class="st-until" required></label>' +
+      '<label class="bs-field" data-for="until"><span class="st-until-label">Booked until</span><input type="date" class="st-until" required></label>' +
       '<label class="bs-field"><span>Note <em class="st-count"></em></span><input type="text" class="st-note" maxlength="' + info.noteMax + '" placeholder="Optional, e.g. One slot left for February" autocomplete="off"></label>' +
       '<div class="bs-preview"><p class="bs-preview-label">About page</p><p class="bs-preview-about"><i></i><span></span></p>' +
       '<p class="bs-preview-label">Home page</p><p class="bs-preview-home"></p></div>' +
@@ -116,26 +119,28 @@
     until.value = form.until; note.value = form.note;
 
     function draw() {
-      const s = { state: form.state, until: form.state === "booked" ? until.value : null, note: note.value.replace(/\s+/g, " ").trim() };
+      const dated = DATED.indexOf(form.state) >= 0;
+      const s = { state: form.state, until: dated ? until.value : null, note: note.value.replace(/\s+/g, " ").trim() };
       q(".bs-light-svg").innerHTML = trafficSVG(s.state, 6);
       target.querySelectorAll(".bs-choice").forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.state === s.state)); b.tabIndex = b.dataset.state === s.state ? 0 : -1; });
-      q('[data-for="booked"]').hidden = s.state !== "booked";
+      q('[data-for="until"]').hidden = !dated;
+      q(".st-until-label").textContent = s.state === "break" ? "On a break until (your last day off)" : "Booked until";
       q(".st-count").textContent = note.value.length + "/" + info.noteMax;
       const p = q(".bs-preview-about"); p.className = "bs-preview-about is-" + s.state;
       p.querySelector("span").textContent = aboutLine(s);
       q(".bs-preview-home").textContent = homeLine(s);
-      const unchanged = sameStatus(s, live), badDate = s.state === "booked" && (!s.until || s.until < info.today);
+      const unchanged = sameStatus(s, live), badDate = dated && (!s.until || s.until < info.today);
       go.disabled = publishing || unchanged || badDate;
       q(".st-same").textContent = publishing ? "" : unchanged ? "That's what the site says now." : badDate ? "Pick a date from today on." : "";
       return s;
     }
-    function choose(state) { form.state = state; B.sound("pop"); draw(); if (state === "booked") until.focus(); }
+    function choose(state) { form.state = state; B.sound("pop"); draw(); if (DATED.indexOf(state) >= 0) until.focus(); }
     target.querySelectorAll(".bs-choice, .bs-lamp").forEach(function (b) { b.addEventListener("click", function () { choose(b.dataset.state); }); });
     q(".bs-choices").addEventListener("keydown", function (e) {
       const order = CHOICES.map(function (c) { return c[0]; }), i = order.indexOf(form.state);
       const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
       if (!step) return;
-      e.preventDefault(); choose(order[(i + step + 3) % 3]);
+      e.preventDefault(); choose(order[(i + step + order.length) % order.length]);
       q('.bs-choice[data-state="' + form.state + '"]').focus();
     });
     until.addEventListener("input", draw); note.addEventListener("input", draw);

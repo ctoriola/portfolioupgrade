@@ -3,6 +3,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { Readable } from "node:stream";
+import { execFileSync } from "node:child_process";
 
 Object.assign(process.env, {
   NODE_ENV: "test", DB_DRIVER: "memory", EMAIL_DRIVER: "console", INSECURE_COOKIES: "1",
@@ -300,6 +301,24 @@ const day = (n) => statusLib.abujaToday(Date.now() + n * 864e5);
 test("llms.txt's Availability line (written by build_seo.py) matches the server's wording", () => {
   const llms = fs.readFileSync("llms.txt", "utf8"), st = JSON.parse(fs.readFileSync("data/status.json", "utf8"));
   assert.equal(/^Availability: .*$/m.exec(llms)[0], renderAvailability(st));
+  // and for every state, by running the Python copy of the wording directly
+  const py = fs.readFileSync("scripts/build_seo.py", "utf8");
+  const fn = /^_MONTHS = .*$/m.exec(py)[0] + "\n" + /^def _availability\(s\):\n(?:    .*\n)+/m.exec(py)[0];
+  for (const s of [{ state: "open", until: null, note: "" }, { state: "booked", until: "2027-01-20", note: "One slot left." },
+    { state: "heads-down", until: null, note: "Back in March" }, { state: "break", until: "2027-01-05", note: "" }]) {
+    const out = execFileSync("python3", ["-c", "import json, re, sys\n" + fn + "\nprint(_availability(json.loads(sys.argv[1])))", JSON.stringify(s)], { encoding: "utf8" }).trim();
+    assert.equal(out, renderAvailability(s), s.state);
+  }
+});
+
+test("On a break: dated like Booked, its own wording everywhere", () => {
+  const s = { state: "break", until: "2027-01-05", note: "Family time" };
+  assert.equal(render.statusLabel(s), "On a break until 5 January");
+  assert.equal(render.renderStatusAbout(s), '<p class="status is-break"><i></i><span>On a break until 5 January · Family time · <span data-abuja-time>--:--</span> in Abuja (WAT, GMT+1)</span></p>');
+  assert.match(render.renderStatusHome(s), /On a break until 5 January, from Abuja \(WAT, GMT\+1\)\. Email still reaches me, and I'll reply when I'm back\./);
+  assert.equal(renderAvailability(s), "Availability: On a break until 5 January 2027; enquiries are welcome and will be answered after that. Family time.");
+  assert.throws(() => statusLib.clean({ state: "break" }), /last day of your break/);
+  assert.equal(statusLib.clean({ state: "break", until: day(2) }).until, day(2));
 });
 
 test("status input is checked: state, date, note", () => {
@@ -357,6 +376,11 @@ test("the daily job flips a past booking back to Open, and leaves everything els
     assert.equal((await statusLib.revertIfDue()).changed, false); // booked through today
     put({ state: "heads-down", until: null, note: "" });
     assert.equal((await statusLib.revertIfDue()).changed, false);
+    put({ state: "break", until: day(0), note: "" });
+    assert.equal((await statusLib.revertIfDue()).changed, false); // last day off is today
+    put({ state: "break", until: day(-1), note: "" });
+    assert.equal((await statusLib.revertIfDue()).changed, true);
+    assert.match(repo.commits[repo.head].message, /the break ended/);
     put({ state: "booked", until: day(-1), note: "x" });
     const out = await statusLib.revertIfDue();
     assert.equal(out.changed, true);
