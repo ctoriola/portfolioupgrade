@@ -112,6 +112,9 @@ def _availability(s):
     if s.get("state") == "booked" and s.get("until"):
         y, m, d = s["until"].split("-")
         return "Availability: Booked until %d %s %s; enquiries for work after that are welcome.%s" % (int(d), _MONTHS[int(m) - 1], y, note)
+    if s.get("state") == "break" and s.get("until"):
+        y, m, d = s["until"].split("-")
+        return "Availability: On a break until %d %s %s; enquiries are welcome and will be answered after that.%s" % (int(d), _MONTHS[int(m) - 1], y, note)
     if s.get("state") == "heads-down":
         return "Availability: Heads down on current work; enquiries are welcome, replies may be slower." + note
     return "Availability: Open to new contract and freelance work." + note
