@@ -7,6 +7,7 @@ import * as auth from "./_lib/actions/auth.js";
 import { health } from "./_lib/actions/health.js";
 import * as notes from "./_lib/actions/notes.js";
 import * as desk from "./_lib/actions/desk.js";
+import * as status from "./_lib/actions/status.js";
 
 // public: anyone may call; admin: needs a valid session
 const ACTIONS = {
@@ -22,6 +23,8 @@ const ACTIONS = {
   "notes.restore": { run: notes.restore, access: "admin" },
   "notes.bin": { run: notes.bin, access: "admin" },
   "notes.emptyBin": { run: notes.emptyBin, access: "admin" },
+  "status.get": { run: status.get, access: "admin" },
+  "status.set": { run: status.set, access: "admin" },
 };
 
 export default async function handler(req, res) {

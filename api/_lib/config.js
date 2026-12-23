@@ -20,6 +20,8 @@ export const config = {
   resendKey: env("RESEND_API_KEY"),
   emailFrom: env("EMAIL_FROM", "Backstage <hello@charlestoriola.com>"),
   github: { token: env("GITHUB_TOKEN"), repo: env("GITHUB_REPO"), branch: env("GITHUB_BRANCH") },
+  githubDriver: env("GITHUB_DRIVER", "github"),
+  cronSecret: env("CRON_SECRET"),
   // "memory" and "console" are for local development and tests only
   dbDriver: env("DB_DRIVER", "firestore"),
   emailDriver: env("EMAIL_DRIVER", "resend"),

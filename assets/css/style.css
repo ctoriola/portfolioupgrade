@@ -748,6 +748,8 @@ html:not(.js) .intro-skip { display: none; }
 @keyframes rot-in { from { opacity: 0; transform: translateY(8px); } }
 .status { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--ink-2); margin: 0 0 6px; }
 .status i { flex: none; align-self: flex-start; margin-top: 5px; width: 8px; height: 8px; border-radius: 50%; background: #28c840; box-shadow: 0 0 0 4px rgba(40,200,64,.15); }
+.status.is-booked i { background: #febc2e; box-shadow: 0 0 0 4px rgba(254,188,46,.18); }
+.status.is-heads-down i { background: #ff5f57; box-shadow: 0 0 0 4px rgba(255,95,87,.15); }
 .contact-list { display: grid; grid-template-columns: 90px 1fr; gap: 8px 16px; margin: 14px 0 0; font-size: 15.5px; }
 .contact-list dt { color: var(--muted); }
 .contact-list dd { margin: 0; }
