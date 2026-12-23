@@ -1,5 +1,5 @@
 {
-  "state": "open",
-  "until": null,
-  "note": ""
+  "state": "booked",
+  "until": "2027-01-02",
+  "note": "Christmas Break"
 }
