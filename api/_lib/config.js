@@ -13,8 +13,9 @@ export const config = {
   firebase: {
     projectId: env("FIREBASE_PROJECT_ID"),
     clientEmail: env("FIREBASE_CLIENT_EMAIL"),
-    // Vercel stores the key on one line with literal \n
-    privateKey: env("FIREBASE_PRIVATE_KEY").replace(/\\n/g, "\n"),
+    // Accept the key as copied from the JSON file: with or without the quotes,
+    // with literal \n or real line breaks
+    privateKey: env("FIREBASE_PRIVATE_KEY").replace(/^"+|"+,?$/g, "").replace(/\\n/g, "\n").replace(/\r/g, ""),
   },
   resendKey: env("RESEND_API_KEY"),
   emailFrom: env("EMAIL_FROM", "Backstage <hello@charlestoriola.com>"),

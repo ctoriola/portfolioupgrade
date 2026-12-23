@@ -163,3 +163,40 @@ test("commitFiles builds one commit and only moves the branch at the very end", 
     assert.ok(!calls.some((c) => c.startsWith("PATCH")));
   } finally { globalThis.fetch = realFetch; Object.assign(config.github, { token: "", repo: "", branch: "" }); }
 });
+
+// ---------------------------------------------------------------- Firestore sign-in
+test("Firestore driver signs a valid Google token request with the service account key", async () => {
+  const crypto = await import("node:crypto");
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const pem = privateKey.export({ type: "pkcs8", format: "pem" });
+  // pasted the way the JSON file shows it: in quotes, with literal \n
+  process.env.FIREBASE_PRIVATE_KEY = JSON.stringify(pem);
+  const fresh = await import("../api/_lib/config.js?pk=" + Date.now());
+  assert.equal(fresh.config.firebase.privateKey, pem);
+
+  Object.assign(config, { dbDriver: "firestore" });
+  Object.assign(config.firebase, { projectId: "demo", clientEmail: "bot@demo.iam.gserviceaccount.com", privateKey: pem });
+  const seen = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    seen.push(url);
+    if (url === "https://oauth2.googleapis.com/token") {
+      const jwt = new URLSearchParams(init.body).get("assertion");
+      const [h, p, sig] = jwt.split(".");
+      assert.ok(crypto.createVerify("RSA-SHA256").update(h + "." + p).verify(publicKey, Buffer.from(sig, "base64url")));
+      const claims = JSON.parse(Buffer.from(p, "base64url"));
+      assert.equal(claims.iss, "bot@demo.iam.gserviceaccount.com");
+      assert.equal(claims.scope, "https://www.googleapis.com/auth/datastore");
+      return { ok: true, status: 200, json: async () => ({ access_token: "tok", expires_in: 3600 }) };
+    }
+    assert.equal(init.headers.Authorization, "Bearer tok");
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  try {
+    const { db: dbFresh } = await import("../api/_lib/db.js?fs=" + Date.now());
+    assert.equal(await dbFresh().get("x", "y"), null);
+    assert.equal(await dbFresh().get("x", "z"), null);
+    assert.equal(seen.filter((u) => u.includes("oauth2")).length, 1); // token reused
+    assert.ok(seen[1].startsWith("https://firestore.googleapis.com/v1/projects/demo/databases/(default)/documents/x/"));
+  } finally { globalThis.fetch = realFetch; Object.assign(config, { dbDriver: "memory" }); }
+});
