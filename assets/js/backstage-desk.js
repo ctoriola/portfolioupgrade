@@ -432,10 +432,265 @@
     return w;
   }
 
-  function openKind() {
-    appWindow("kind", "Kind words", "bubble", soon("bubble", 4, "No testimonials yet", summary.pending ? summary.pending + " waiting for you." : "",
-      "Send a client a private link. They write a few words, you read them here, tidy them if needed, and approve the ones that go on the site."));
+  // ---------- the Kind words app ----------
+  const fmtDay = (ms) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Lagos" }).format(new Date(ms));
+  const whoLine = (w) => [w.role, w.company].filter(Boolean).join(", ");
+  function inviteMessage(name, company, link) {
+    const first = String(name || "").trim().split(" ")[0];
+    return "Hi " + (first || "there") + ", I hope you're well. I'm adding a few words from clients to my website, and I'd love a line or two from you about " +
+      (company ? "the work we did together for " + company : "working together") + ".\n\nIt takes about two minutes: " + link + "\n\nOne to three sentences is plenty, and the link works once. Thank you!\n\nCharles";
   }
+  async function copy(text, what) {
+    try { await navigator.clipboard.writeText(text); toast(what + " copied."); B.sound("pop"); }
+    catch (e) { toast("Couldn't copy. Select it and copy by hand."); }
+  }
+
+  // a burst of pixel cursors the first time something is approved each session
+  let celebrated = false;
+  function swarm(at) {
+    if (celebrated || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    celebrated = true;
+    const c = el("canvas", "bs-swarm"); document.body.appendChild(c);
+    const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+    c.width = W * dpr; c.height = H * dpr; const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingEnabled = false;
+    const rows = PX.ICONS.arrowCursor, S = 2, inks = ["#ffffff", "#ffe26b", "#bff0a8", "#b3c8ff", "#ffb8cb"];
+    const sprites = inks.map(function (ink) {
+      const sp = document.createElement("canvas"); sp.width = rows[0].length * S; sp.height = rows.length * S;
+      const x = sp.getContext("2d");
+      rows.forEach(function (r, y) { for (let i = 0; i < r.length; i++) if (r[i] !== ".") { x.fillStyle = r[i] === "#" ? "#111" : ink; x.fillRect(i * S, y * S, S, S); } });
+      return sp;
+    });
+    const N = small() ? 50 : 90, birds = [];
+    for (let i = 0; i < N; i++) {
+      const edge = Math.random() * 4 | 0, sx = edge === 0 ? -20 : edge === 1 ? W + 20 : Math.random() * W, sy = edge === 2 ? -30 : edge === 3 ? H + 30 : Math.random() * H;
+      const ang = Math.random() * Math.PI * 2, out = 120 + Math.random() * 220;
+      birds.push({ sx: sx, sy: sy, ex: at.x + Math.cos(ang) * out, ey: at.y + Math.sin(ang) * out, d: Math.random() * 350, sp: sprites[i % sprites.length] });
+    }
+    const t0 = performance.now(), T = 1700;
+    (function frame(now) {
+      const t = now - t0; g.clearRect(0, 0, W, H);
+      birds.forEach(function (b) {
+        const k = Math.min(1, Math.max(0, (t - b.d) / (T - 450)));
+        // fly in to the card, then spill outwards and fade
+        const inK = Math.min(1, k * 1.8), e1 = 1 - Math.pow(1 - inK, 3);
+        let x = b.sx + (at.x - b.sx) * e1, y = b.sy + (at.y - b.sy) * e1;
+        if (k > 0.55) { const o = (k - 0.55) / 0.45, e2 = 1 - Math.pow(1 - o, 2); x = at.x + (b.ex - at.x) * e2; y = at.y + (b.ey - at.y) * e2; g.globalAlpha = 1 - o; } else g.globalAlpha = 1;
+        if (k > 0) g.drawImage(b.sp, x | 0, y | 0);
+      });
+      if (t < T + 400) requestAnimationFrame(frame); else c.remove();
+    })(t0);
+  }
+
+  async function openKind() {
+    const w = appWindow("kind", "Kind words", "bubble", '<div class="bs-soon"><p class="bs-loading">Gathering kind words…</p></div>');
+    if (w._built) return w;
+    w._built = true;
+    const target = w.querySelector(".window-body");
+    let data, tab = "pending", busy = false, editing = null;
+    async function load() { data = await B.rpc("kind.list"); }
+    try { await load(); } catch (e) { target.innerHTML = '<div class="bs-soon"><p>' + esc(e.message) + "</p></div>"; return w; }
+    const L = data.limits;
+    if (!data.words.some(function (x) { return x.status === "pending"; }) && data.words.some(function (x) { return x.status === "live"; })) tab = "live";
+
+    target.innerHTML =
+      '<div class="bs-kind">' +
+      '<div class="bs-kind-top"><div class="bs-tabs" role="tablist" aria-label="Kind words"></div><span class="bs-grow"></span>' +
+      '<button type="button" class="bs-btn bs-btn-quiet k-invite">+ Invite a client</button><button type="button" class="bs-link k-add">Add one yourself</button></div>' +
+      '<div class="bs-kind-panel" hidden></div>' + STEPS +
+      '<div class="bs-kind-grid"></div>' +
+      '<div class="bs-kind-links"><h4>Invite links</h4><ul></ul></div></div>';
+    const q = (sel) => target.querySelector(sel);
+    const panel = q(".bs-kind-panel"), grid = q(".bs-kind-grid");
+    const TABS = [["pending", "New"], ["live", "On the site"], ["hidden", "Hidden"]];
+
+    function drawTabs() {
+      const box = q(".bs-tabs"); box.innerHTML = "";
+      TABS.forEach(function (t) {
+        const n = data.words.filter(function (x) { return x.status === t[0]; }).length;
+        const b = el("button", "bs-tab" + (t[0] === "pending" && n ? " has-new" : ""));
+        b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(tab === t[0])); b.tabIndex = tab === t[0] ? 0 : -1;
+        b.appendChild(document.createTextNode(t[1] + " ")); b.appendChild(el("span", "", String(n)));
+        b.addEventListener("click", function () { tab = t[0]; editing = null; draw(); });
+        b.addEventListener("keydown", function (e) {
+          const i = TABS.findIndex(function (x) { return x[0] === tab; }), d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (!d) return; e.preventDefault(); tab = TABS[(i + d + 3) % 3][0]; editing = null; draw(); q('.bs-tab[aria-selected="true"]').focus();
+        });
+        box.appendChild(b);
+      });
+    }
+
+    function button(text, cls, run) { const b = el("button", cls || "bs-link", text); b.type = "button"; b.addEventListener("click", run); return b; }
+    function wordsFields(w, onSave, onCancel, saveLabel) {
+      const f = el("form", "bs-kedit"); f.noValidate = true;
+      f.innerHTML = '<label class="bs-field"><span>Words <em class="k-count"></em></span><textarea class="k-quote" rows="5"></textarea></label>' +
+        '<div class="bs-kedit-row"><label class="bs-field"><span>Name</span><input class="k-name"></label><label class="bs-field"><span>Role</span><input class="k-role"></label></div>' +
+        '<label class="bs-field"><span>Company</span><input class="k-company"></label>' +
+        '<label class="bs-kcheck"><input type="checkbox" class="k-show"> Show their name' + (w.photo ? " and photo" : "") + "</label>" +
+        '<div class="bs-kedit-go"></div>';
+      const qq = (s2) => f.querySelector(s2);
+      qq(".k-quote").value = w.quote || ""; qq(".k-name").value = w.name || ""; qq(".k-role").value = w.role || ""; qq(".k-company").value = w.company || "";
+      qq(".k-show").checked = w.showName !== false;
+      ["k-name", "k-role", "k-company"].forEach(function (k) { qq("." + k).maxLength = L.field; });
+      const count = function () { qq(".k-count").textContent = qq(".k-quote").value.length + "/" + L.quote; qq(".k-count").classList.toggle("over", qq(".k-quote").value.length > L.quote); };
+      qq(".k-quote").addEventListener("input", count); count();
+      const go = qq(".bs-kedit-go");
+      go.appendChild(button(saveLabel || "Save", "bs-btn", function () { f.requestSubmit(); }));
+      go.appendChild(button("Cancel", "bs-link", onCancel));
+      if (w.original && w.edited !== undefined) {
+        const orig = el("details", "bs-korig"); orig.appendChild(el("summary", "", "Their original words"));
+        orig.appendChild(el("p", "", w.original.quote));
+        orig.appendChild(el("p", "bs-fine", [w.original.name, w.original.role, w.original.company].filter(Boolean).join(" · ")));
+        orig.appendChild(button("Put their wording back", "bs-link", function () { qq(".k-quote").value = w.original.quote; qq(".k-name").value = w.original.name; qq(".k-role").value = w.original.role; qq(".k-company").value = w.original.company; count(); }));
+        f.appendChild(orig);
+      }
+      f.addEventListener("submit", function (e) {
+        e.preventDefault();
+        onSave({ quote: qq(".k-quote").value, name: qq(".k-name").value, role: qq(".k-role").value, company: qq(".k-company").value, showName: qq(".k-show").checked });
+      });
+      return f;
+    }
+
+    // run a change that may publish; follow it to the live site when it does
+    async function act(action, payload, check, okText, card) {
+      if (busy) return; busy = true; draw();
+      const out = await goLive(target, {
+        send: function () { return B.rpc(action, payload); },
+        url: "/data/testimonials.json", see: "/", check: check, saved: function () {},
+      });
+      busy = false;
+      if (out) {
+        try { await load(); } catch (e) {}
+        editing = null; draw(); refreshSummary();
+        if (out.unchanged === true && !out.sha) { q(".bs-steps").hidden = true; toast(okText.replace(/^Live: /, "")); }
+        else if (out.live) toast(okText);
+      } else draw();
+      return out;
+    }
+
+    function card(w) {
+      const art = el("article", "bs-kcard is-" + w.status);
+      if (editing === w.id) {
+        art.classList.add("editing");
+        art.appendChild(wordsFields(w, function (v) {
+          act("kind.edit", Object.assign({ id: w.id }, v), function (j) { return j.some(function (x) { return x.id === w.id && x.quote === v.quote.trim(); }); },
+            w.status === "live" ? "Live: the edit is on the site." : "Saved.");
+        }, function () { editing = null; draw(); }, w.status === "live" ? "Save and make it live" : "Save"));
+        return art;
+      }
+      const bq = el("blockquote"); w.quote.split(/\n\s*\n/).forEach(function (p) { bq.appendChild(el("p", "", p)); }); art.appendChild(bq);
+      const who = el("p", "bs-kwho");
+      if (w.photo) { const img = el("img"); img.src = w.photo.src || w.photo.data; img.alt = ""; who.appendChild(img); }
+      const nm = el("span"); nm.appendChild(el("b", "", w.name)); if (whoLine(w)) nm.appendChild(el("small", "", whoLine(w))); who.appendChild(nm);
+      art.appendChild(who);
+      const meta = [];
+      meta.push(w.source === "manual" ? "Added by you" : "From their link");
+      meta.push(fmtDay(w.status === "live" && w.approvedAt ? w.approvedAt : w.createdAt));
+      if (w.showName === false) meta.push("name hidden");
+      if (w.edited) meta.push("edited");
+      art.appendChild(el("p", "bs-kmeta", meta.join(" · ")));
+      const acts = el("div", "bs-kacts");
+      const approve = function () {
+        const r = art.getBoundingClientRect();
+        act("kind.approve", { id: w.id }, function (j) { return j.some(function (x) { return x.id === w.id; }); }, "Live: kind words from " + w.name + " are on the site.")
+          .then(function (out) {
+            if (!out || !out.sha) return;
+            swarm({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+            if (!data.words.some(function (x) { return x.status === tab; })) { tab = "live"; draw(); }
+          });
+      };
+      if (w.status !== "live") acts.appendChild(button("Approve and make it live", "bs-btn", approve));
+      acts.appendChild(button("Edit", "bs-link", function () { editing = w.id; draw(); }));
+      if (w.status === "live") acts.appendChild(button("Take it off the site", "bs-link", function () {
+        act("kind.hide", { id: w.id }, function (j) { return !j.some(function (x) { return x.id === w.id; }); }, "Live: it's off the site, and kept under Hidden.");
+      }));
+      if (w.status === "pending") acts.appendChild(button("Hide", "bs-link", function () { act("kind.hide", { id: w.id }, null, "Moved to Hidden."); }));
+      acts.appendChild(button("Bin", "bs-link bs-danger", function () {
+        const wasLive = w.status === "live";
+        act("kind.remove", { id: w.id }, function (j) { return !j.some(function (x) { return x.id === w.id; }); }, wasLive ? "Live: it's off the site and in the Bin." : "In the Bin for 30 days.").then(function () { B.sound("bin"); });
+      }));
+      art.appendChild(acts);
+      acts.querySelectorAll("button").forEach(function (b) { b.disabled = busy; });
+      return art;
+    }
+
+    function drawGrid() {
+      grid.innerHTML = "";
+      const list = data.words.filter(function (x) { return x.status === tab; });
+      if (!list.length) {
+        const msg = tab === "pending"
+          ? (data.invites.some(function (i) { return i.state === "open"; }) ? "Nothing new yet. Your invite links are out; their words will land here." : "Nothing new. Invite a client and their words will land here.")
+          : tab === "live" ? "Nothing on the site yet. Approve something from New." : "Nothing hidden.";
+        grid.appendChild(el("p", "bs-kempty", msg)); return;
+      }
+      list.forEach(function (x) { grid.appendChild(card(x)); });
+    }
+    function drawLinks() {
+      const ul = q(".bs-kind-links ul"); ul.innerHTML = "";
+      q(".bs-kind-links").hidden = !data.invites.length;
+      data.invites.slice(0, 12).forEach(function (i) {
+        const li = el("li", "is-" + i.state);
+        li.appendChild(el("i"));
+        li.appendChild(el("span", "", i.name + (i.company ? " · " + i.company : "")));
+        li.appendChild(el("small", "", i.state === "open" ? "Waiting · works until " + fmtDay(i.expiresAt) : i.state === "used" ? "Used " + fmtDay(i.usedAt) : "Expired " + fmtDay(i.expiresAt)));
+        if (i.state === "open") li.appendChild(button("Cancel link", "bs-link", async function () {
+          if (!window.confirm("Cancel the link for " + i.name + "? It will stop working.")) return;
+          try { await B.rpc("kind.revoke", { id: i.id }); await load(); draw(); toast("Link cancelled."); } catch (e) { fail(e); }
+        }));
+        ul.appendChild(li);
+      });
+    }
+    function draw() { drawTabs(); drawGrid(); drawLinks(); }
+
+    // + Invite a client: name and company -> a private link and a message to send with it
+    function openInvite() {
+      panel.hidden = false; panel.innerHTML = "";
+      const f = el("form", "bs-kinvite"); f.noValidate = true;
+      f.innerHTML = '<h4>Invite a client</h4><div class="bs-kedit-row"><label class="bs-field"><span>Their name</span><input class="k-iname" placeholder="e.g. Ada Obi" autocomplete="off"></label>' +
+        '<label class="bs-field"><span>Company <em>optional</em></span><input class="k-icompany" placeholder="e.g. FIPCO" autocomplete="off"></label></div>' +
+        '<div class="bs-kedit-go"></div>';
+      const go = f.querySelector(".bs-kedit-go");
+      go.appendChild(button("Make the link", "bs-btn", function () { f.requestSubmit(); }));
+      go.appendChild(button("Cancel", "bs-link", function () { panel.hidden = true; }));
+      f.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const name = f.querySelector(".k-iname").value, company = f.querySelector(".k-icompany").value;
+        let out;
+        try { out = await B.rpc("kind.invite", { name: name, company: company }); } catch (err) { return fail(err); }
+        data.invites.unshift(out.invite); drawLinks();
+        panel.innerHTML = "";
+        const box = el("div", "bs-kinvite");
+        box.appendChild(el("h4", "", "Link for " + out.invite.name));
+        const row = el("div", "bs-klink"); const inp = el("input"); inp.readOnly = true; inp.value = out.link; row.appendChild(inp);
+        row.appendChild(button("Copy link", "bs-btn", function () { copy(out.link, "Link"); })); box.appendChild(row);
+        box.appendChild(el("p", "bs-fine", "It works once and expires in " + L.inviteDays + " days. Only you see it, right now: Backstage keeps no copy, so copy it before you close this."));
+        const lab = el("label", "bs-field"); lab.appendChild(el("span", "", "A message to send with it (edit away)"));
+        const ta = el("textarea", "k-msg"); ta.rows = 7; ta.value = inviteMessage(out.invite.name, out.invite.company, out.link); lab.appendChild(ta); box.appendChild(lab);
+        const go2 = el("div", "bs-kedit-go");
+        go2.appendChild(button("Copy message", "bs-btn", function () { copy(ta.value, "Message"); }));
+        go2.appendChild(button("Done", "bs-link", function () { panel.hidden = true; }));
+        box.appendChild(go2); panel.appendChild(box);
+        inp.focus(); inp.select(); B.sound("unlock");
+      });
+      panel.appendChild(f);
+      f.querySelector(".k-iname").focus();
+    }
+    // Add one yourself: words a client sent another way
+    function openAdd() {
+      panel.hidden = false; panel.innerHTML = "";
+      panel.appendChild(el("h4", "", "Add kind words yourself"));
+      panel.appendChild(el("p", "bs-fine", "For words a client sent you by WhatsApp or email. Check they're happy to be quoted. It lands in New, ready to approve."));
+      panel.appendChild(wordsFields({ quote: "", name: "", role: "", company: "", showName: true }, async function (v) {
+        try { await B.rpc("kind.add", v); await load(); tab = "pending"; panel.hidden = true; draw(); refreshSummary(); toast("Added to New."); B.sound("pop"); } catch (e) { fail(e); }
+      }, function () { panel.hidden = true; }, "Add to New"));
+      panel.querySelector(".k-quote").focus();
+    }
+    q(".k-invite").addEventListener("click", openInvite);
+    q(".k-add").addEventListener("click", openAdd);
+    w._reload = async function () { try { await load(); draw(); } catch (e) {} };
+    draw();
+    return w;
+  }
+
   function openMail() {
     appWindow("mail", "Mailbox", "mail", soon("mail", 4, summary.unread ? summary.unread + " unread" : "Nothing here yet", "",
       "The contact form goes on your About page. Messages land here, and you get an email alert; hitting Reply answers the sender."));
@@ -456,12 +711,26 @@
     const w = appWindow("bin", "Bin", "trash", '<div class="bs-soon"><p class="bs-loading">Looking in the bin…</p></div>');
     const target = w.querySelector(".window-body");
     async function draw() {
-      let list = [], logos = [];
+      let list = [], logos = [], words = [];
       try {
-        const got = await Promise.all([B.rpc("notes.bin"), B.rpc("logos.get")]);
-        list = got[0].notes; logos = got[1].bin;
+        const got = await Promise.all([B.rpc("notes.bin"), B.rpc("logos.get"), B.rpc("kind.bin")]);
+        list = got[0].notes; logos = got[1].bin; words = got[2].words;
       } catch (e) { return fail(e); }
       target.innerHTML = "";
+      if (words.length) {
+        target.appendChild(el("h3", "bs-bin-title", words.length + (words.length === 1 ? " testimonial" : " testimonials") + " in the bin"));
+        const ku = el("ul", "bs-binlist");
+        words.forEach(function (k) {
+          const li = el("li", "is-green");
+          li.appendChild(el("p", "", "\u201C" + k.quote.slice(0, 120) + (k.quote.length > 120 ? "…" : "") + "\u201D, " + k.name));
+          const b = el("button", "bs-link", "Put back"); b.type = "button";
+          b.addEventListener("click", async function () {
+            try { await B.rpc("kind.restore", { id: k.id }); B.sound("pop"); draw(); refreshSummary(); const kw = document.querySelector('.window[data-id="kind"]'); if (kw && kw._reload) kw._reload(); toast("Back under Hidden in Kind words."); } catch (e) { fail(e); }
+          });
+          li.appendChild(b); ku.appendChild(li);
+        });
+        target.appendChild(ku);
+      }
       if (logos.length) {
         target.appendChild(el("h3", "bs-bin-title", logos.length + (logos.length === 1 ? " logo" : " logos") + " taken down"));
         const lu = el("ul", "bs-taken-bin");
@@ -476,6 +745,7 @@
         target.appendChild(el("p", "bs-fine", "Taken-down logos wait here for 30 days. Putting one back takes you to the Logo wall to make it live."));
         if (!list.length) return;
       }
+      if (!list.length && words.length) return;
       if (!list.length) {
         target.innerHTML = soon("trash", 4, "The bin is empty", "Binned notes wait here for 30 days, then go for good.", "Unpublished logos and hidden testimonials will rest here too.").replace(/<p class="bs-next">.*<\/p>/, "");
         PX.renderIcons(target); return;

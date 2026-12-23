@@ -10,8 +10,8 @@ export async function summary() {
   ]);
   return {
     unread: messages.filter((m) => !m.read && !m.deletedAt).length,
-    pending: invites.filter((s) => s.status === "pending").length,
-    bin: notes.filter((n) => n.deletedAt).length + logos.length,
+    pending: invites.filter((s) => s.status === "pending" && !s.deletedAt).length,
+    bin: notes.filter((n) => n.deletedAt).length + logos.length + invites.filter((s) => s.deletedAt).length,
     staged: 0, // the publish tray arrives with the rocket (Phase H)
   };
 }

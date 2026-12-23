@@ -1,0 +1,50 @@
+/* /kind-words: the testimonial form clients open from their private link */
+.kw-page { background: var(--bg); }
+/* a focused page: no site dock (it would sit over the Send button on phones) */
+.kw-page .dock, .kw-page .dock-fade { display: none; }
+.kw-top { max-width: 680px; margin: 0 auto; padding: 26px 20px 0; }
+.kw-home { font-family: var(--f-serif); font-size: 18px; color: var(--ink); }
+.kw { max-width: 680px; margin: 0 auto; padding: 28px 20px 80px; }
+.kw-panel { display: block; }
+.kw-panel[hidden] { display: none; }
+.kw-center { text-align: center; padding-top: 60px; }
+.kw h1 { font-family: var(--f-serif); font-weight: 400; font-size: clamp(30px, 6vw, 40px); line-height: 1.1; letter-spacing: -.01em; margin: 18px 0 12px; }
+.kw-icon { display: inline-block; }
+.kw-lede { font-size: 17px; line-height: 1.5; color: var(--ink-2); margin: 0 0 14px; }
+.kw-tips { margin: 0 0 30px; padding: 0 0 0 20px; display: grid; gap: 8px; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
+.kw-tips b { font-weight: 600; color: var(--ink); }
+.kw-field { display: grid; gap: 7px; margin: 0 0 16px; font-size: 14px; color: var(--ink-2); }
+.kw-field > span { display: flex; justify-content: space-between; align-items: baseline; font-weight: 500; }
+.kw-field i { font-style: normal; font-weight: 400; color: var(--muted); }
+.kw-field em { font-style: normal; font-weight: 400; font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+.kw-field em.over { color: #d43a2f; }
+.kw-field input, .kw-field textarea {
+  font: inherit; font-size: 16px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 12px;
+  padding: 12px 14px; outline: none; width: 100%; transition: border-color .2s, box-shadow .2s;
+}
+.kw-field textarea { resize: vertical; min-height: 130px; line-height: 1.5; }
+.kw-field input:focus, .kw-field textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(47, 91, 255, .12); }
+.kw-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.kw-photo { display: flex; align-items: center; gap: 16px; margin: 4px 0 22px; }
+.kw-photo p { margin: 4px 0 0; font-size: 13px; }
+.kw-avatar { flex: none; width: 64px; height: 64px; border-radius: 50%; background: var(--bg-2); border: 1px dashed #c4c4c4; overflow: hidden; }
+.kw-avatar.has-photo { border-style: solid; border-color: transparent; }
+.kw-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.kw-photo-btn { display: inline-block; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-size: 14px; cursor: pointer; }
+.kw-photo-btn:hover, .kw-photo-btn:focus-within { border-color: var(--ink); }
+.kw-link { margin-left: 10px; font-size: 14px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.kw-check { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 12px; font-size: 14.5px; line-height: 1.45; color: var(--ink-2); cursor: pointer; }
+.kw-check input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--blue); }
+.kw-check i { display: block; font-style: normal; color: var(--muted); font-size: 13px; }
+.kw-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.kw-preview { margin: 26px 0 0; padding: 18px; border-radius: 16px; background: var(--bg-2); }
+.kw-preview-label { margin: 0 0 12px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.kw-preview .kind-word { background: #fff; }
+.kw-p-photo[hidden] { display: none; }
+.kw-send { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 26px; }
+.kw-send .btn-touch { margin-top: 0; border: 0; cursor: pointer; font: inherit; font-size: 15px; padding: 13px 22px; }
+.kw-send .btn-touch[disabled] { opacity: .6; cursor: progress; transform: none; }
+.kw-msg { margin: 0; font-size: 14px; color: #b3261e; }
+@media (max-width: 560px) {
+  .kw-row { grid-template-columns: 1fr; }
+}

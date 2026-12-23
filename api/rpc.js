@@ -9,6 +9,7 @@ import * as notes from "./_lib/actions/notes.js";
 import * as desk from "./_lib/actions/desk.js";
 import * as status from "./_lib/actions/status.js";
 import * as logos from "./_lib/actions/logos.js";
+import * as kind from "./_lib/actions/kind.js";
 
 // public: anyone may call; admin: needs a valid session
 const ACTIONS = {
@@ -28,6 +29,19 @@ const ACTIONS = {
   "status.set": { run: status.set, access: "admin" },
   "logos.get": { run: logos.get, access: "admin" },
   "logos.save": { run: logos.save, access: "admin", maxBody: 3 * 1024 * 1024 },
+  // the client-facing testimonial form at /kind-words
+  "kind.open": { run: kind.open, access: "public" },
+  "kind.submit": { run: kind.submit, access: "public", maxBody: 200 * 1024 },
+  "kind.list": { run: kind.list, access: "admin" },
+  "kind.invite": { run: kind.invite, access: "admin" },
+  "kind.revoke": { run: kind.revoke, access: "admin" },
+  "kind.add": { run: kind.add, access: "admin" },
+  "kind.approve": { run: kind.approve, access: "admin" },
+  "kind.edit": { run: kind.edit, access: "admin" },
+  "kind.hide": { run: kind.hide, access: "admin" },
+  "kind.remove": { run: kind.remove, access: "admin" },
+  "kind.restore": { run: kind.restore, access: "admin" },
+  "kind.bin": { run: kind.bin, access: "admin" },
 };
 
 export default async function handler(req, res) {
@@ -43,7 +57,7 @@ export default async function handler(req, res) {
     if ((body.__size || 0) > (entry.maxBody || DEFAULT_LIMIT)) throw new HttpError(413, "That's too large.");
     const session = readSession(req);
     if (entry.access === "admin" && !session) throw new HttpError(401, "Please sign in again.");
-    const ctx = { ip: clientIp(req), now: Date.now(), session, setCookie: (c) => cookies.push(c) };
+    const ctx = { ip: clientIp(req), origin, now: Date.now(), session, setCookie: (c) => cookies.push(c) };
     const result = await entry.run(body.payload || {}, ctx);
     send(res, 200, result, cookies.length ? { "Set-Cookie": cookies } : {});
   } catch (err) {

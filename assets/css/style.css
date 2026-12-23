@@ -343,6 +343,18 @@ html:not(.js) .intro-skip { display: none; }
 .work-end a.mail { font-size: 15.5px; display: inline-flex; gap: 10px; align-items: center; }
 
 /* client logo row: one line everywhere; scrolls with soft edges when it doesn't fit */
+/* Kind words: the simple display slot (to be swapped for the creative version later) */
+.kind-words { max-width: 1080px; margin: 120px auto 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 340px)); justify-content: center; gap: 18px; }
+.kind-word { margin: 0; padding: 24px 24px 20px; border-radius: 16px; background: #fff; box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 14px 30px -22px rgba(0,0,0,.25); display: flex; flex-direction: column; gap: 18px; }
+.kind-word blockquote { margin: 0; font-family: var(--f-serif); font-size: 19px; line-height: 1.4; color: var(--ink); letter-spacing: -.005em; }
+.kind-word blockquote p { margin: 0 0 .6em; }
+.kind-word blockquote p:last-child { margin: 0; }
+.kind-word blockquote p:first-child::before { content: "\201C"; } .kind-word blockquote p:last-child::after { content: "\201D"; }
+.kind-word figcaption { margin-top: auto; display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.kind-word figcaption img { flex: none; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+.kind-word figcaption b { display: block; font-weight: 500; color: var(--ink); }
+.kind-word figcaption small { display: block; font-size: 13px; color: var(--muted); }
+.kind-words + .clients { margin-top: 80px; }
 .clients { max-width: 1080px; margin: 120px auto 0; text-align: center; }
 .clients-kicker { margin: 0 0 26px; font-size: 13px; color: var(--muted); }
 .clients-row {

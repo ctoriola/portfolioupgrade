@@ -54,11 +54,15 @@ export function renderClients(list) {
 }
 
 // Approved testimonials. A deliberately simple slot until the creative version is designed.
+// The simple display slot on the home page (to be swapped for the creative
+// version later). list: [{ id, quote, name, role, company, photo }], newest first.
 export function renderTestimonials(list) {
-  const shown = list.filter((t) => t.approved);
-  if (!shown.length) return "";
-  return '\n    <section class="kind-words" aria-label="What clients say">\n' + shown.map((t) =>
-    '      <figure class="kind-word"><blockquote>' + esc(t.quote) + "</blockquote><figcaption><b>" + esc(t.name) + "</b>" +
-    (t.role || t.company ? "<span>" + esc([t.role, t.company].filter(Boolean).join(", ")) + "</span>" : "") +
-    "</figcaption></figure>").join("\n") + "\n    </section>\n    ";
+  if (!list.length) return "";
+  return '\n    <section class="kind-words" aria-label="What clients say">\n' + list.map((t) => {
+    const who = [t.role, t.company].filter(Boolean).join(", ");
+    const photo = t.photo ? '<img src="' + esc(t.photo.src) + '" alt="" width="' + (+t.photo.width) + '" height="' + (+t.photo.height) + '" loading="lazy">' : "";
+    const quote = esc(t.quote).split(/\n\s*\n/).map((p) => "<p>" + p.replace(/\n/g, "<br>") + "</p>").join("");
+    return '      <figure class="kind-word"><blockquote>' + quote + "</blockquote><figcaption>" + photo +
+      "<span><b>" + esc(t.name || (who ? "A client" : "A happy client")) + "</b>" + (who ? "<small>" + esc(who) + "</small>" : "") + "</span></figcaption></figure>";
+  }).join("\n") + "\n    </section>\n    ";
 }

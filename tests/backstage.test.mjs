@@ -288,7 +288,7 @@ function fakeGitHub(files) {
   repo.otherCommit = (path, content) => { const t = id("t"); trees[t] = { ...trees[commits[repo.head].tree], [path]: content }; const c = id("c"); commits[c] = { tree: t, parents: [repo.head], message: "other" }; repo.head = c; };
   return repo;
 }
-const siteFiles = () => Object.fromEntries(["data/status.json", "data/clients.json", "about.html", "index.html", "llms.txt"].map((f) => [f, fs.readFileSync(f, "utf8")]));
+const siteFiles = () => Object.fromEntries(["data/status.json", "data/clients.json", "data/testimonials.json", "about.html", "index.html", "llms.txt"].map((f) => [f, fs.readFileSync(f, "utf8")]));
 async function withGitHub(fn) {
   const repo = fakeGitHub(siteFiles());
   const realFetch = globalThis.fetch;
@@ -473,4 +473,147 @@ test("image check reads real sizes and refuses look-alikes", () => {
   assert.equal(imageInfo(Buffer.from("GIF89a" + "x".repeat(40))), null);
   assert.equal(logosLib.slug("Hengtai Raytech, Ltd."), "hengtai-raytech-ltd");
   assert.equal(logosLib.slug("Ôutbid™"), "outbid");
+});
+
+// ---------------------------------------------------------------- kind words
+const kindLib = await import("../api/_lib/kind.js");
+const jpeg = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCABAAEABAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AJ//2Q==", "base64");
+const words = (extra = {}) => ({ quote: "Our proposals finally look like the company we are.", name: "Ada Obi", role: "Marketing lead", company: "FIPCO", showName: true, consent: true, elapsed: 20000, ...extra });
+async function newLink(name = "Ada Obi", company = "FIPCO") {
+  const r = await call("kind.invite", { name, company }, { cookie: signedIn() });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  return { t: new URL(r.data.link).searchParams.get("t"), id: r.data.invite.id, link: r.data.link };
+}
+
+test("kind words: a client's link opens once, the words wait privately, and Charles hears about it", async () => {
+  const { t, link } = await newLink();
+  assert.match(link, /^https:\/\/www\.charlestoriola\.com\/kind-words\?t=[\w-]{32}$/);
+  // only a hash of the token is stored
+  const stored = await db().list("invites");
+  assert.equal(stored.length, 1); assert.ok(!JSON.stringify(stored).includes(t));
+  const o = await call("kind.open", { t });
+  assert.equal(o.status, 200); assert.deepEqual([o.data.name, o.data.company], ["Ada Obi", "FIPCO"]);
+  const r = await call("kind.submit", { t, ...words({ photo: { base64: jpeg.toString("base64") } }) });
+  assert.equal(r.status, 200, JSON.stringify(r.data)); assert.equal(r.data.firstName, "Ada");
+  const mail = outbox().at(-1);
+  assert.equal(mail.to, "owner@example.com"); assert.equal(mail.subject, "Kind words from Ada Obi (FIPCO)");
+  assert.match(mail.text, /Our proposals finally look/); assert.match(mail.text, /Nothing is on the site yet/);
+  // used: the link stops working, for opening and for sending
+  assert.equal((await call("kind.open", { t })).status, 410);
+  assert.match((await call("kind.submit", { t, ...words() })).data.error, /already been used/);
+  const l = await call("kind.list", {}, { cookie: signedIn() });
+  assert.equal(l.data.words.length, 1); assert.equal(l.data.words[0].status, "pending");
+  assert.match(l.data.words[0].photo.data, /^data:image\/jpg;base64,/);
+  assert.equal(l.data.invites[0].state, "used");
+  assert.equal((await call("desk.summary", {}, { cookie: signedIn() })).data.pending, 1);
+  // nothing public changed
+  assert.equal(JSON.parse(fs.readFileSync("data/testimonials.json", "utf8")).length, 0);
+});
+
+test("kind words: approve, edit, take off and bin, each one commit touching only the slot", async () => {
+  await withGitHub(async (repo) => {
+    const { t } = await newLink();
+    await call("kind.submit", { t, ...words({ photo: { base64: jpeg.toString("base64") } }) });
+    const id = (await db().list("submissions"))[0].id, c = { cookie: signedIn() };
+    const a = await call("kind.approve", { id }, c);
+    assert.equal(a.status, 200, JSON.stringify(a.data)); assert.equal(repo.patches, 1);
+    assert.equal(repo.commits[repo.head].message, "Backstage: kind words from Ada Obi (FIPCO) are on the site");
+    const list = JSON.parse(repo.file("data/testimonials.json"));
+    assert.equal(list.length, 1);
+    assert.match(list[0].photo.src, /^\/assets\/img\/kind-words\/[a-z0-9]+-[a-z0-9]+\.jpg$/);
+    assert.equal(repo.file(list[0].photo.src.slice(1)), jpeg.toString(), "the photo is in the same commit");
+    assert.deepEqual(Object.keys(list[0]).sort(), ["company", "id", "name", "photo", "quote", "role"], "nothing private is published");
+    const home = repo.file("index.html");
+    assert.equal(readBlock(home, "testimonials"), render.renderTestimonials(list));
+    assert.match(home, /<blockquote><p>Our proposals finally look like the company we are\.<\/p><\/blockquote><figcaption><img src="\/assets\/img\/kind-words\/[^"]+" alt="" width="64" height="64" loading="lazy"><span><b>Ada Obi<\/b><small>Marketing lead, FIPCO<\/small>/);
+    const strip = (h) => h.replace(/<!-- data:testimonials -->[\s\S]*?<!-- \/data:testimonials -->/, "");
+    assert.equal(strip(home), strip(fs.readFileSync("index.html", "utf8")));
+    assert.equal((await call("desk.summary", {}, c)).data.pending, 0);
+    // edit a live one: republished in place, the original kept
+    const e = await call("kind.edit", { id, ...words({ quote: "Our proposals finally look like us." }) }, c);
+    assert.equal(e.status, 200, JSON.stringify(e.data)); assert.equal(repo.patches, 2);
+    assert.equal(JSON.parse(repo.file("data/testimonials.json"))[0].quote, "Our proposals finally look like us.");
+    const w = (await call("kind.list", {}, c)).data.words[0];
+    assert.equal(w.edited, true); assert.equal(w.original.quote, "Our proposals finally look like the company we are.");
+    // take it off the site: kept as Hidden
+    const h = await call("kind.hide", { id }, c);
+    assert.equal(h.status, 200); assert.equal(repo.patches, 3);
+    assert.deepEqual(JSON.parse(repo.file("data/testimonials.json")), []);
+    assert.equal(readBlock(repo.file("index.html"), "testimonials"), "");
+    assert.equal((await call("kind.list", {}, c)).data.words[0].status, "hidden");
+    // approve again, then bin it: off the site, in the Bin, and back from there
+    await call("kind.approve", { id }, c); assert.equal(JSON.parse(repo.file("data/testimonials.json")).length, 1);
+    await call("kind.remove", { id }, c); assert.deepEqual(JSON.parse(repo.file("data/testimonials.json")), []);
+    assert.equal((await call("kind.list", {}, c)).data.words.length, 0);
+    assert.equal((await call("kind.bin", {}, c)).data.words.length, 1);
+    assert.equal((await call("desk.summary", {}, c)).data.bin, 1);
+    await call("kind.restore", { id }, c);
+    assert.equal((await call("kind.list", {}, c)).data.words[0].status, "hidden");
+    // hiding something that was never live commits nothing
+    const before = repo.patches;
+    await call("kind.add", { ...words({ name: "Tunde" }) }, c);
+    const id2 = (await call("kind.list", {}, c)).data.words.find((x) => x.name === "Tunde").id;
+    await call("kind.hide", { id: id2 }, c); assert.equal(repo.patches, before);
+  });
+});
+
+test("kind words: someone who'd rather not be named appears as A client, without their photo", async () => {
+  await withGitHub(async (repo) => {
+    const { t } = await newLink();
+    await call("kind.submit", { t, ...words({ showName: false, photo: { base64: jpeg.toString("base64") } }) });
+    const id = (await db().list("submissions"))[0].id;
+    await call("kind.approve", { id }, { cookie: signedIn() });
+    const [e] = JSON.parse(repo.file("data/testimonials.json"));
+    assert.equal(e.name, ""); assert.equal(e.photo, null);
+    assert.ok(!repo.file("index.html").includes("/kind-words/"), "no photo in the page");
+    assert.match(readBlock(repo.file("index.html"), "testimonials"), /<b>A client<\/b><small>Marketing lead, FIPCO<\/small>/);
+    assert.ok(!repo.file("index.html").includes("Ada Obi"));
+  });
+});
+
+test("kind words: the form refuses bad links, bots and bad input", async () => {
+  const { t, id } = await newLink();
+  assert.equal((await call("kind.open", { t: "" })).status, 404);
+  assert.equal((await call("kind.open", { t: t.slice(0, -1) + (t.endsWith("A") ? "B" : "A") })).status, 404);
+  const bad = async (extra) => (await call("kind.submit", { t, ...words(extra) })).data.error;
+  assert.match(await bad({ elapsed: 800 }), /quick/);
+  assert.match(await bad({ consent: false }), /Tick the box/);
+  assert.match(await bad({ quote: "Nice." }), /sentence or two/);
+  assert.match(await bad({ quote: "x".repeat(601) }), /under 600/);
+  assert.match(await bad({ name: " " }), /Add your name/);
+  assert.match(await bad({ photo: { base64: Buffer.from("<svg onload=alert(1)>" + "x".repeat(60)).toString("base64") } }), /photo didn't work/);
+  assert.equal((await call("kind.submit", { t, ...words({ photo: { base64: "x".repeat(300 * 1024) } }) })).status, 413);
+  // a bot filling the hidden field is told "thanks" and nothing is kept
+  assert.equal((await call("kind.submit", { t, ...words({ website: "http://spam.example" }) })).status, 200);
+  assert.equal((await db().list("submissions")).length, 0);
+  assert.equal((await call("kind.open", { t })).status, 200, "and the link still works for the real client");
+  // too many tries with one link
+  for (let i = 0; i < 12; i++) await call("kind.submit", { t, ...words({ elapsed: 1 }) });
+  assert.match((await call("kind.submit", { t, ...words() })).data.error, /Too many tries with this link/);
+  // expired and cancelled links
+  await db().merge("invites", id, { expiresAt: Date.now() - 1 });
+  assert.match((await call("kind.open", { t })).data.error, /expired/);
+  const two = await newLink("Tunde");
+  await call("kind.revoke", { id: two.id }, { cookie: signedIn() });
+  assert.equal((await call("kind.open", { t: two.t })).status, 404);
+  assert.equal((await call("kind.list", {}, { cookie: signedIn() })).data.invites.length, 1, "cancelled links aren't listed");
+});
+
+test("kind words: two sends with one link at the same moment, only one gets in", async () => {
+  const { t } = await newLink();
+  const rs = await Promise.all([call("kind.submit", { t, ...words() }), call("kind.submit", { t, ...words({ name: "Someone else" }) })]);
+  assert.deepEqual(rs.map((r) => r.status).sort(), [200, 410]);
+  assert.equal((await db().list("submissions")).length, 1);
+});
+
+test("kind words admin actions need a session", async () => {
+  for (const a of ["kind.list", "kind.invite", "kind.revoke", "kind.add", "kind.approve", "kind.edit", "kind.hide", "kind.remove", "kind.restore", "kind.bin"])
+    assert.equal((await call(a, { id: "x", name: "x" })).status, 401, a);
+});
+
+test("the testimonial slot escapes everything and keeps paragraphs", () => {
+  const h = render.renderTestimonials([{ id: "1", quote: "<b>Great</b> work.\n\nAgain & again.", name: "", role: "", company: "", photo: null }]);
+  assert.match(h, /<blockquote><p>&lt;b&gt;Great&lt;\/b&gt; work\.<\/p><p>Again &amp; again\.<\/p><\/blockquote>/);
+  assert.match(h, /<b>A happy client<\/b>/);
+  assert.equal(render.renderTestimonials([]), "");
 });
