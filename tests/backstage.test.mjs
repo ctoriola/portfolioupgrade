@@ -287,7 +287,7 @@ function fakeGitHub(files) {
   repo.otherCommit = (path, content) => { const t = id("t"); trees[t] = { ...trees[commits[repo.head].tree], [path]: content }; const c = id("c"); commits[c] = { tree: t, parents: [repo.head], message: "other" }; repo.head = c; };
   return repo;
 }
-const siteFiles = () => Object.fromEntries(["data/status.json", "about.html", "index.html", "llms.txt"].map((f) => [f, fs.readFileSync(f, "utf8")]));
+const siteFiles = () => Object.fromEntries(["data/status.json", "data/clients.json", "about.html", "index.html", "llms.txt"].map((f) => [f, fs.readFileSync(f, "utf8")]));
 async function withGitHub(fn) {
   const repo = fakeGitHub(siteFiles());
   const realFetch = globalThis.fetch;
@@ -379,4 +379,74 @@ test("the daily job checks CRON_SECRET when one is set", async () => {
     assert.equal(await run("Bearer nope"), 401);
     await withGitHub(async () => { assert.equal(await run("Bearer s3cret"), 200); });
   } finally { config.cronSecret = ""; }
+});
+
+// ---------------------------------------------------------------- logo wall
+const logosLib = await import("../api/_lib/logos.js");
+const { imageInfo } = await import("../api/_lib/images.js");
+const wallNow = () => JSON.parse(fs.readFileSync("data/clients.json", "utf8"));
+const asItems = (list) => list.map((c) => ({ name: c.name, h: c.h, src: c.src }));
+const webp = fs.readFileSync("assets/img/clients/tog.webp");
+
+test("logo wall: add, reorder, resize and take down in one commit; the image goes in too", async () => {
+  await withGitHub(async (repo) => {
+    const wall = asItems(wallNow());
+    const tog = wall.find((c) => c.name.startsWith("TOG"));
+    const items = [{ name: "Outbid", h: 44, upload: { base64: webp.toString("base64") } }]
+      .concat(wall.filter((c) => c !== tog).reverse().map((c, i) => (i === 0 ? { ...c, h: c.h + 4 } : c)));
+    const r = await call("logos.save", { items }, { cookie: signedIn() });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.equal(repo.patches, 1);
+    assert.match(repo.commits[repo.head].message, /^Backstage: logo wall \(added Outbid; took down TOG \(Temple of Glory\); new order; resized or renamed\)$/);
+    const list = JSON.parse(repo.file("data/clients.json"));
+    assert.equal(list.length, wall.length);
+    assert.match(list[0].src, /^\/assets\/img\/clients\/outbid-[a-z0-9]+\.webp$/);
+    assert.deepEqual([list[0].width, list[0].height, list[0].h], [120, 120, 44]);
+    assert.equal(repo.file(list[0].src.slice(1)), webp.toString(), "the image file is in the commit, byte for byte");
+    // the row in index.html is exactly what the list renders, and nothing else moved
+    assert.equal(readBlock(repo.file("index.html"), "clients"), render.renderClients(list));
+    const strip = (h) => h.replace(/<!-- data:clients -->[\s\S]*?<!-- \/data:clients -->/, "");
+    assert.equal(strip(repo.file("index.html")), strip(fs.readFileSync("index.html", "utf8")));
+    // TOG waits in the bin and comes back from there
+    const g = await call("logos.get", {}, { cookie: signedIn() });
+    assert.deepEqual(g.data.bin.map((b) => b.name), [tog.name]);
+    assert.equal((await call("desk.summary", {}, { cookie: signedIn() })).data.bin, 1);
+    assert.match(g.data.history[0].summary, /^Added Outbid/);
+    const onWall = JSON.parse(repo.file("data/clients.json"));
+    const back = await call("logos.save", { items: asItems(onWall).concat([{ name: tog.name, h: tog.h, src: g.data.bin[0].src }]) }, { cookie: signedIn() });
+    assert.equal(back.status, 200, JSON.stringify(back.data));
+    const after = JSON.parse(repo.file("data/clients.json"));
+    assert.equal(after.at(-1).src, tog.src);
+    assert.equal((await call("logos.get", {}, { cookie: signedIn() })).data.bin.length, 0);
+    // saving the same wall again changes nothing
+    const same = await call("logos.save", { items: asItems(after) }, { cookie: signedIn() });
+    assert.equal(same.data.unchanged, true); assert.equal(repo.patches, 2);
+  });
+});
+
+test("logo wall refuses what it shouldn't publish", async () => {
+  await withGitHub(async (repo) => {
+    const wall = asItems(wallNow()), c = { cookie: signedIn() };
+    const bad = async (items) => (await call("logos.save", { items }, c));
+    assert.match((await bad([])).data.error, /at least one/);
+    assert.match((await bad([{ name: "Sneaky", h: 40, upload: { base64: Buffer.from("<svg onload=alert(1)>" + "x".repeat(60)).toString("base64") } }])).data.error, /isn't an image/);
+    assert.match((await bad([{ name: "Elsewhere", h: 40, src: "/assets/img/photos/charles-park.webp" }])).data.error, /isn't one Backstage knows/);
+    assert.match((await bad([{ name: "Path", h: 40, src: "/assets/img/clients/../../index.html" }])).data.error, /isn't one Backstage knows/);
+    assert.match((await bad([wall[0], wall[0]])).data.error, /twice/);
+    assert.match((await bad([{ ...wall[0], h: 200 }])).data.error, /sizes go from/);
+    assert.match((await bad([{ ...wall[0], name: "  " }])).data.error, /needs a name/);
+    const seven = Array.from({ length: 7 }, (_, i) => ({ name: "New " + i, h: 40, upload: { base64: webp.toString("base64") } }));
+    assert.match((await bad(seven)).data.error, /up to 6/);
+    assert.equal(repo.patches, 0, "nothing was committed");
+    // big requests only for the upload action
+    assert.equal((await call("notes.save", { text: "x".repeat(70 * 1024) }, c)).status, 413);
+  });
+});
+
+test("image check reads real sizes and refuses look-alikes", () => {
+  assert.deepEqual(imageInfo(fs.readFileSync("assets/img/clients/primetek-ssc.webp")), { type: "webp", ext: "webp", width: 485, height: 120 });
+  assert.deepEqual(imageInfo(fs.readFileSync("assets/img/icon-512.png")), { type: "png", ext: "png", width: 512, height: 512 });
+  assert.equal(imageInfo(Buffer.from("GIF89a" + "x".repeat(40))), null);
+  assert.equal(logosLib.slug("Hengtai Raytech, Ltd."), "hengtai-raytech-ltd");
+  assert.equal(logosLib.slug("Ôutbid™"), "outbid");
 });
