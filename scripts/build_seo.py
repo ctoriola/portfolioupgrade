@@ -91,7 +91,8 @@ print("sitemap.xml:", len(urls), "urls")
 # ---------------------------------------------------------------- robots
 with open("robots.txt", "w", encoding="utf-8") as f:
     f.write("# Search engines and AI assistants (Google, Bing, ChatGPT, Claude, Perplexity and others) are welcome.\n"
-            "User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n" % BASE)
+            "# Backstage (the private admin) and its forms are not for search.\n"
+            "User-agent: *\nAllow: /\nDisallow: /backstage\nDisallow: /kind-words\nDisallow: /api/\n\nSitemap: %s/sitemap.xml\n" % BASE)
 print("robots.txt")
 
 # ---------------------------------------------------------------- llms.txt

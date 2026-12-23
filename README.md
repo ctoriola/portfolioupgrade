@@ -34,3 +34,20 @@ When you change a CSS or JS file, bump the `?v=` number on its `<link>`/`<script
 - `assets/js/art.js`: desktop folders, windows, lightbox
 - `assets/img/`: portraits, posters, blue duotone hero cutout, stream frames (`live/`), event film stills (`events/`)
 - `assets/video/`: 5-second muted event film loops (480px wide, H.264, no audio), played only while on screen
+
+Backstage (private admin at `/backstage`)
+
+- `backstage.html`, `assets/js/backstage.js`, `assets/css/backstage.css`: lock screen, sign-in with an emailed 6-digit code, and the desktop
+- `api/rpc.js`: the one server function (Vercel). Every action is `POST /api/rpc` with `{ action, payload }`, only from the site's own pages
+- `api/_lib/`: settings, signed session cookie, rate limits, Firestore (REST, no dependencies), Resend email, GitHub commits, page markers and renderers
+- `data/*.json`: published content (status, client logos, testimonials). Pages hold it between `<!-- data:NAME -->` markers; Backstage rewrites only what's inside them and commits the change
+- `firestore.rules`: denies all direct access; only the server touches the private data
+- Settings live in Vercel's environment variables (names in `.env.example`, never values in the repo)
+
+Run Backstage locally with a stand-in database, emails printed to the console:
+
+```bash
+npm run dev
+```
+
+Tests: `npm test` (no setup needed). To test against the real Firestore emulator as well, see `tests/firestore-emulator.mjs`.

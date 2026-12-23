@@ -1,0 +1,75 @@
+/* ==========================================================
+   Backstage: the private admin. Dark, like a stage before the lights.
+   ========================================================== */
+.backstage-page { --bg: #111111; --bs-ink: #f2f2f2; --bs-muted: #8a8a8a; --bs-line: #2a2a2a; background: var(--bg); color: var(--bs-ink); }
+.backstage-page .dock, .backstage-page .dock-fade { display: none; }
+.backstage-page :focus-visible { outline-color: #8fa6ff; }
+.bs { min-height: 100vh; min-height: 100svh; }
+[hidden] { display: none !important; }
+
+/* ---------- lock screen ---------- */
+.bs-lock {
+  min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 40px 16px 60px; text-align: center;
+  background: radial-gradient(60% 50% at 50% 40%, rgba(47, 91, 255, .16), transparent 70%);
+}
+.bs-padlock { position: relative; display: inline-grid; color: var(--bs-ink); margin-bottom: 22px; }
+.bs-padlock > .px { grid-area: 1 / 1; transition: opacity .2s; }
+.bs-padlock .open { opacity: 0; }
+.bs-padlock.unlocked .closed { opacity: 0; }
+.bs-padlock.unlocked .open { opacity: 1; }
+.bs-padlock.unlocked { animation: bs-pop .7s var(--ease); }
+.bs-padlock.waiting { animation: bs-bob 1.6s ease-in-out infinite; }
+@keyframes bs-pop { 0% { transform: none; } 35% { transform: translateY(-10px) scale(1.06); } 70% { transform: translateY(2px) scale(.98); } 100% { transform: none; } }
+@keyframes bs-bob { 50% { transform: translateY(-4px); } }
+.bs-lock h1 { font-family: var(--f-serif); font-weight: 400; font-size: 40px; letter-spacing: -.02em; margin: 0 0 10px; }
+.bs-sub { max-width: 330px; margin: 0 0 28px; font-size: 15px; line-height: 1.5; color: var(--bs-muted); }
+.bs-step { width: min(340px, 100%); display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+.bs-step input[type="email"] {
+  font: inherit; font-size: 16px; color: var(--bs-ink); background: #1b1b1b; border: 1px solid var(--bs-line);
+  border-radius: 12px; padding: 13px 15px; outline: none; transition: border-color .2s;
+}
+.bs-step input[type="email"]:focus { border-color: #5f7dff; }
+.bs-btn {
+  font: inherit; font-size: 15px; color: #111; background: var(--bs-ink); border-radius: 999px; padding: 13px 18px;
+  transition: transform .2s var(--ease), background .2s, opacity .2s;
+}
+.bs-btn:hover { background: #fff; transform: translateY(-1px); }
+.bs-btn[disabled] { opacity: .5; cursor: progress; transform: none; }
+.bs-code { display: flex; justify-content: center; gap: 8px; border: 0; margin: 0; padding: 0; }
+.bs-code input {
+  width: 46px; height: 58px; text-align: center; font-family: var(--f-mono); font-size: 24px; color: var(--bs-ink);
+  background: #1b1b1b; border: 1px solid var(--bs-line); border-radius: 10px; outline: none; caret-color: #8fa6ff;
+  transition: border-color .15s, transform .15s;
+}
+.bs-code input:focus { border-color: #5f7dff; transform: translateY(-2px); }
+.bs-code.shake { animation: bs-shake .45s; }
+.bs-code.shake input { border-color: #ff5f57; }
+@keyframes bs-shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.bs-links { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.bs-link { font-size: 13.5px; color: #8fa6ff; text-decoration: underline; text-underline-offset: 3px; }
+.bs-link[disabled] { color: var(--bs-muted); text-decoration: none; cursor: default; }
+.bs-msg { min-height: 1.5em; margin: 18px 0 0; font-size: 14px; color: var(--bs-muted); max-width: 340px; }
+.bs-msg.err { color: #ff8a80; }
+
+/* ---------- desktop ---------- */
+.bs-desk { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; }
+.bs-bar {
+  position: sticky; top: 0; z-index: 30; display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 18px; font-size: 13.5px; border-bottom: 1px solid var(--bs-line); background: rgba(17, 17, 17, .9);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.bs-bar-name { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; }
+.bs-bar-name .px { color: var(--bs-ink); }
+.bs-bar-right { display: inline-flex; align-items: center; gap: 18px; color: var(--bs-muted); }
+.bs-desk-body { flex: 1; position: relative; display: grid; place-items: center; padding: 30px 16px; }
+.bs-hello { font-family: var(--f-serif); font-size: 28px; margin: 0; animation: rot-in .6s var(--ease); }
+
+@media (max-width: 420px) {
+  .bs-code { gap: 6px; }
+  .bs-code input { width: 40px; height: 52px; font-size: 21px; }
+}
+@media (max-width: 340px) {
+  .bs-code { gap: 5px; }
+  .bs-code input { width: 36px; height: 48px; font-size: 19px; }
+}

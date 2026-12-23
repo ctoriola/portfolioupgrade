@@ -7,3 +7,30 @@
   from = "/fun"
   to = "/studio"
   status = 301
+
+# Backstage and its forms need the server, which runs on Vercel only:
+# send anyone who opens them here to the main site
+[[redirects]]
+  from = "/backstage"
+  to = "https://www.charlestoriola.com/backstage"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/kind-words"
+  to = "https://www.charlestoriola.com/kind-words"
+  status = 302
+  force = true
+  query = { t = ":t" }
+
+[[redirects]]
+  from = "/tests/*"
+  to = "/404"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://www.charlestoriola.com/api/:splat"
+  status = 302
+  force = true

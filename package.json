@@ -1,0 +1,13 @@
+{
+  "name": "charlestoriola-site",
+  "private": true,
+  "type": "module",
+  "description": "charlestoriola.com: static pages plus the Backstage admin function (api/rpc.js). No dependencies: Node's built-ins only.",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "dev": "node scripts/dev-server.mjs"
+  }
+}
