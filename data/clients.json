@@ -1,0 +1,37 @@
+[
+  {
+    "name": "FIPCO",
+    "src": "/assets/img/clients/fipco.webp",
+    "width": 284,
+    "height": 120,
+    "h": 40
+  },
+  {
+    "name": "PrimeTEK SSC",
+    "src": "/assets/img/clients/primetek-ssc.webp",
+    "width": 485,
+    "height": 120,
+    "h": 34
+  },
+  {
+    "name": "Hengtai Raytech",
+    "src": "/assets/img/clients/hengtai-raytech.webp",
+    "width": 142,
+    "height": 114,
+    "h": 48
+  },
+  {
+    "name": "Granny Murray Schools",
+    "src": "/assets/img/clients/granny-murray-schools.webp",
+    "width": 120,
+    "height": 120,
+    "h": 58
+  },
+  {
+    "name": "TOG (Temple of Glory)",
+    "src": "/assets/img/clients/tog.webp",
+    "width": 120,
+    "height": 120,
+    "h": 52
+  }
+]

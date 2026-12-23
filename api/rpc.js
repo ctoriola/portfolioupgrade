@@ -1,0 +1,38 @@
+// Backstage's one server function. POST /api/rpc with { action, payload }.
+// Every action runs here so the site stays far under Vercel's function limit.
+import { config, HttpError } from "./_lib/config.js";
+import { readJson, send, clientIp, originOf } from "./_lib/http.js";
+import { readSession } from "./_lib/session.js";
+import * as auth from "./_lib/actions/auth.js";
+import { health } from "./_lib/actions/health.js";
+
+// public: anyone may call; admin: needs a valid session
+const ACTIONS = {
+  "auth.sendCode": { run: auth.sendCode, access: "public" },
+  "auth.verifyCode": { run: auth.verifyCode, access: "public" },
+  "auth.me": { run: auth.me, access: "public" },
+  "auth.signOut": { run: auth.signOut, access: "public" },
+  health: { run: health, access: "public" },
+};
+
+export default async function handler(req, res) {
+  const cookies = [];
+  try {
+    if (req.method !== "POST") throw new HttpError(405, "Use POST.");
+    // Only our own pages may call this (blocks other sites driving a signed-in browser)
+    const origin = originOf(req);
+    if (!config.origins.includes(origin)) throw new HttpError(403, "Not allowed from here.");
+    const body = await readJson(req);
+    const entry = ACTIONS[body.action];
+    if (!entry) throw new HttpError(404, "Unknown action.");
+    const session = readSession(req);
+    if (entry.access === "admin" && !session) throw new HttpError(401, "Please sign in again.");
+    const ctx = { ip: clientIp(req), now: Date.now(), session, setCookie: (c) => cookies.push(c) };
+    const result = await entry.run(body.payload || {}, ctx);
+    send(res, 200, result, cookies.length ? { "Set-Cookie": cookies } : {});
+  } catch (err) {
+    const status = err instanceof HttpError ? err.status : 500;
+    if (status === 500 && !(err instanceof HttpError)) console.error("[rpc]", err);
+    send(res, status, { error: err instanceof HttpError ? err.message : "Something went wrong on our side." }, cookies.length ? { "Set-Cookie": cookies } : {});
+  }
+}
