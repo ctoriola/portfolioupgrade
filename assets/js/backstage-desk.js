@@ -64,15 +64,146 @@
       onOpen: onOpen, onClose: function () { B.sound("close"); } });
   }
 
-  function openStatus() {
-    const w = appWindow("status", "Status", "folderOpen",
-      '<div class="bs-soon"><span class="bs-big-light">' + trafficSVG(status && status.state, 4) + "</span>" +
-      "<h3>" + esc(statusText(status)) + "</h3><p>That's what the About page and the home page sign-off say right now" +
-      (status && status.note ? ', with the note "' + esc(status.note) + '"' : "") + ".</p>" +
-      '<p class="bs-next"><b>Coming in the next build.</b> Flip the light between Open, Booked until a date, and Heads down, ' +
-      "with a short note. Booked switches itself back to Open when the date passes.</p></div>");
+  // ---------- the Status app ----------
+  // Wording mirrors api/_lib/render.js (the server's copy is what gets published)
+  const nice = (iso) => { const d = String(iso || "").split("-"); return d.length === 3 ? (+d[2]) + " " + MONTHS[+d[1] - 1] : ""; };
+  const trimDot = (t) => String(t || "").replace(/[.\s]+$/, "");
+  function aboutLine(s) {
+    const lead = s.state === "booked" && s.until ? "Booked until " + nice(s.until) : s.state === "heads-down" ? "Heads down on current work" : "Open to contract and freelance work";
+    return lead + (s.note ? " · " + trimDot(s.note) : "") + " · " + new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" }).format(new Date()) + " in Abuja (WAT, GMT+1)";
+  }
+  function homeLine(s) {
+    if (s.state === "booked" && s.until) return "Booked until " + nice(s.until) + " and planning what comes next, from Abuja (WAT, GMT+1). Email is the fastest way to reach me.";
+    if (s.state === "heads-down") return "Heads down on current work right now, from Abuja (WAT, GMT+1). Email still reaches me, just a little slower.";
+    return "Open to contract and freelance work, from Abuja (WAT, GMT+1). Email is the fastest way to reach me.";
+  }
+  const sameStatus = (a, b) => !!a && !!b && a.state === b.state && (a.until || null) === (b.until || null) && (a.note || "") === (b.note || "");
+  const plusDays = (iso, n) => new Date(Date.parse(iso + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const CHOICES = [["open", "Open to work", "Taking on new projects"], ["booked", "Booked until…", "Busy until a date, then back to Open by itself"], ["heads-down", "Heads down", "Busy, no end date, replies may be slower"]];
+  let publishing = false;
+
+  async function openStatus() {
+    const w = appWindow("status", "Status", "folderOpen", '<div class="bs-soon"><p class="bs-loading">Checking what the site says…</p></div>');
+    if (w._built) return w;
+    w._built = true;
+    const target = w.querySelector(".window-body");
+    let info;
+    try { info = await B.rpc("status.get"); } catch (e) { target.innerHTML = '<div class="bs-soon"><p>' + esc(e.message) + "</p></div>"; return w; }
+    const live = info.status;
+    const form = { state: live.state, until: live.until || plusDays(info.today, 14), note: live.note || "" };
+
+    target.innerHTML =
+      '<div class="bs-status-app">' +
+      '<div class="bs-light" aria-hidden="true"><span class="bs-light-svg"></span>' +
+      '<button type="button" tabindex="-1" class="bs-lamp" data-state="heads-down"></button>' +
+      '<button type="button" tabindex="-1" class="bs-lamp" data-state="booked"></button>' +
+      '<button type="button" tabindex="-1" class="bs-lamp" data-state="open"></button></div>' +
+      '<div class="bs-status-form">' +
+      '<div class="bs-choices" role="radiogroup" aria-label="Status">' + CHOICES.map(function (c) {
+        return '<button type="button" role="radio" class="bs-choice is-' + c[0] + '" data-state="' + c[0] + '"><i></i><b>' + c[1] + "</b><span>" + c[2] + "</span></button>";
+      }).join("") + "</div>" +
+      '<label class="bs-field" data-for="booked"><span>Booked until</span><input type="date" class="st-until" required></label>' +
+      '<label class="bs-field"><span>Note <em class="st-count"></em></span><input type="text" class="st-note" maxlength="' + info.noteMax + '" placeholder="Optional, e.g. One slot left for February" autocomplete="off"></label>' +
+      '<div class="bs-preview"><p class="bs-preview-label">About page</p><p class="bs-preview-about"><i></i><span></span></p>' +
+      '<p class="bs-preview-label">Home page</p><p class="bs-preview-home"></p></div>' +
+      '<div class="bs-go-row"><button type="button" class="bs-btn st-go">Make it live</button><span class="st-same"></span></div>' +
+      '<ol class="bs-steps" hidden><li data-step="save">Saving to GitHub</li><li data-step="build">Vercel builds the site</li><li data-step="live">Live on charlestoriola.com</li></ol>' +
+      '</div><div class="bs-history"><h4>Recent changes</h4><ul></ul></div></div>';
+
+    const q = (sel) => target.querySelector(sel);
+    const until = q(".st-until"), note = q(".st-note"), go = q(".st-go");
+    until.min = info.today; until.max = plusDays(info.today, 730);
+    until.value = form.until; note.value = form.note;
+
+    function draw() {
+      const s = { state: form.state, until: form.state === "booked" ? until.value : null, note: note.value.replace(/\s+/g, " ").trim() };
+      q(".bs-light-svg").innerHTML = trafficSVG(s.state, 6);
+      target.querySelectorAll(".bs-choice").forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.state === s.state)); b.tabIndex = b.dataset.state === s.state ? 0 : -1; });
+      q('[data-for="booked"]').hidden = s.state !== "booked";
+      q(".st-count").textContent = note.value.length + "/" + info.noteMax;
+      const p = q(".bs-preview-about"); p.className = "bs-preview-about is-" + s.state;
+      p.querySelector("span").textContent = aboutLine(s);
+      q(".bs-preview-home").textContent = homeLine(s);
+      const unchanged = sameStatus(s, live), badDate = s.state === "booked" && (!s.until || s.until < info.today);
+      go.disabled = publishing || unchanged || badDate;
+      q(".st-same").textContent = publishing ? "" : unchanged ? "That's what the site says now." : badDate ? "Pick a date from today on." : "";
+      return s;
+    }
+    function choose(state) { form.state = state; B.sound("pop"); draw(); if (state === "booked") until.focus(); }
+    target.querySelectorAll(".bs-choice, .bs-lamp").forEach(function (b) { b.addEventListener("click", function () { choose(b.dataset.state); }); });
+    q(".bs-choices").addEventListener("keydown", function (e) {
+      const order = CHOICES.map(function (c) { return c[0]; }), i = order.indexOf(form.state);
+      const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+      if (!step) return;
+      e.preventDefault(); choose(order[(i + step + 3) % 3]);
+      q('.bs-choice[data-state="' + form.state + '"]').focus();
+    });
+    until.addEventListener("input", draw); note.addEventListener("input", draw);
+
+    function drawHistory(list) {
+      const ul = q(".bs-history ul");
+      ul.innerHTML = "";
+      if (!list.length) { ul.appendChild(el("li", "bs-fine", "Nothing yet. Your changes will be listed here.")); return; }
+      list.forEach(function (h) {
+        const li = el("li");
+        const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" }).format(new Date(h.at));
+        li.appendChild(el("time", "", when));
+        li.appendChild(el("span", "", h.summary + (h.by && h.by !== "Backstage" ? " (automatic)" : "")));
+        if (h.url) { const a = el("a", "bs-link", "commit"); a.href = h.url; a.target = "_blank"; a.rel = "noopener"; li.appendChild(a); }
+        ul.appendChild(li);
+      });
+    }
+    drawHistory(info.history);
+    draw();
+
+    function step(name, state, extra) {
+      const li = q('.bs-steps [data-step="' + name + '"]');
+      li.className = state;
+      const old = li.querySelector(".bs-step-extra"); if (old) old.remove();
+      if (extra) { extra.classList.add("bs-step-extra"); li.appendChild(extra); }
+    }
+    go.addEventListener("click", async function () {
+      const s = draw();
+      if (go.disabled) return;
+      publishing = true; draw();
+      q(".bs-steps").hidden = false;
+      target.querySelectorAll(".bs-steps li").forEach(function (li) { li.className = ""; const x = li.querySelector(".bs-step-extra"); if (x) x.remove(); });
+      step("save", "doing");
+      let out;
+      try { out = await B.rpc("status.set", s); }
+      catch (e) { publishing = false; step("save", "failed", el("span", "", e.message)); draw(); B.sound("error"); return; }
+      const link = el("a", "bs-link", "commit"); if (out.url) { link.href = out.url; link.target = "_blank"; link.rel = "noopener"; }
+      step("save", "done", out.url ? link : null);
+      live.state = s.state; live.until = s.until; live.note = s.note;
+      if (out.history) drawHistory(out.history);
+      step("build", "doing", el("span", "", "usually under a minute"));
+      const ok = await waitUntilLive(s);
+      publishing = false; draw();
+      if (!ok) { step("build", "slow", el("span", "", "taking longer than usual; it'll show up shortly")); return; }
+      step("build", "done");
+      const see = el("a", "bs-link", "see it"); see.href = "/about"; see.target = "_blank"; see.rel = "noopener";
+      step("live", "done", see);
+      B.sound("unlock");
+      q(".bs-light").classList.remove("flash"); void q(".bs-light").offsetWidth; q(".bs-light").classList.add("flash");
+      loadStatus();
+      toast("Live: " + statusText(s) + ".");
+    });
     return w;
   }
+
+  // Poll the published copy until it says what we just sent (Vercel takes ~30-60 s)
+  async function waitUntilLive(s) {
+    const deadline = Date.now() + 5 * 60e3;
+    while (Date.now() < deadline) {
+      try {
+        const now = await (await fetch("/data/status.json?t=" + Date.now(), { cache: "no-store" })).json();
+        if (sameStatus(now, s)) return true;
+      } catch (e) {}
+      await new Promise(function (r) { setTimeout(r, 4000); });
+    }
+    return false;
+  }
+
   async function openLogos() {
     const w = appWindow("logos", "Logo wall", "grid", '<div class="bs-soon"><p class="bs-loading">Loading logos…</p></div>');
     try {

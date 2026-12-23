@@ -250,3 +250,133 @@ test("badges count unread messages and pending testimonials", async () => {
   const r = await call("desk.summary", {}, { cookie: signedIn() });
   assert.deepEqual([r.data.unread, r.data.pending], [1, 1]);
 });
+
+// ---------------------------------------------------------------- status light
+const statusLib = await import("../api/_lib/status.js");
+const { renderAvailability } = render;
+
+// A stand-in for GitHub's git API that keeps real history in memory
+function fakeGitHub(files) {
+  let n = 0; const id = (p) => p + (++n);
+  const trees = { t0: { ...files } }, commits = { c0: { tree: "t0", parents: [], message: "start" } }, blobs = {};
+  const repo = { head: "c0", trees, commits, blobs, beforePatch: null, patches: 0 };
+  const ok = (v) => ({ ok: true, status: 200, json: async () => v });
+  const no = (s) => ({ ok: false, status: s, json: async () => ({}) });
+  repo.fetch = async (url, init = {}) => {
+    const u = new URL(url), p = u.pathname.replace("/repos/o/r", ""), m = init.method || "GET";
+    const body = init.body ? JSON.parse(init.body) : null;
+    if (m === "GET" && p === "/git/ref/heads/main") return ok({ object: { sha: repo.head } });
+    if (m === "GET" && p.startsWith("/git/commits/")) { const c = commits[p.split("/").pop()]; return c ? ok({ tree: { sha: c.tree } }) : no(404); }
+    if (m === "GET" && p.startsWith("/contents/")) {
+      const ref = u.searchParams.get("ref"), sha = ref === "main" ? repo.head : ref;
+      const f = trees[commits[sha].tree][decodeURIComponent(p.slice(10))];
+      return f == null ? no(404) : ok({ content: Buffer.from(f).toString("base64") });
+    }
+    if (m === "POST" && p === "/git/blobs") { const s = id("b"); blobs[s] = body.encoding === "base64" ? Buffer.from(body.content, "base64").toString() : body.content; return ok({ sha: s }); }
+    if (m === "POST" && p === "/git/trees") { const s = id("t"); trees[s] = { ...trees[body.base_tree] }; body.tree.forEach((e) => { trees[s][e.path] = blobs[e.sha]; }); return ok({ sha: s }); }
+    if (m === "POST" && p === "/git/commits") { const s = id("c"); commits[s] = { tree: body.tree, parents: body.parents, message: body.message }; return ok({ sha: s }); }
+    if (m === "PATCH" && p === "/git/refs/heads/main") {
+      if (repo.beforePatch) { const f = repo.beforePatch; repo.beforePatch = null; f(); }
+      if (commits[body.sha].parents[0] !== repo.head && !body.force) return no(422);
+      repo.head = body.sha; repo.patches++; return ok({});
+    }
+    return no(404);
+  };
+  repo.file = (path) => trees[commits[repo.head].tree][path];
+  // someone else commits straight to the branch
+  repo.otherCommit = (path, content) => { const t = id("t"); trees[t] = { ...trees[commits[repo.head].tree], [path]: content }; const c = id("c"); commits[c] = { tree: t, parents: [repo.head], message: "other" }; repo.head = c; };
+  return repo;
+}
+const siteFiles = () => Object.fromEntries(["data/status.json", "about.html", "index.html", "llms.txt"].map((f) => [f, fs.readFileSync(f, "utf8")]));
+async function withGitHub(fn) {
+  const repo = fakeGitHub(siteFiles());
+  const realFetch = globalThis.fetch;
+  Object.assign(config.github, { token: "t", repo: "o/r", branch: "main" });
+  globalThis.fetch = repo.fetch;
+  try { await fn(repo); } finally { globalThis.fetch = realFetch; Object.assign(config.github, { token: "", repo: "", branch: "" }); }
+}
+const day = (n) => statusLib.abujaToday(Date.now() + n * 864e5);
+
+test("llms.txt's Availability line (written by build_seo.py) matches the server's wording", () => {
+  const llms = fs.readFileSync("llms.txt", "utf8"), st = JSON.parse(fs.readFileSync("data/status.json", "utf8"));
+  assert.equal(/^Availability: .*$/m.exec(llms)[0], renderAvailability(st));
+});
+
+test("status input is checked: state, date, note", () => {
+  assert.throws(() => statusLib.clean({ state: "busy" }), /Pick Open/);
+  assert.throws(() => statusLib.clean({ state: "booked" }), /date/);
+  assert.throws(() => statusLib.clean({ state: "booked", until: "2027-02-30" }), /date/);
+  assert.throws(() => statusLib.clean({ state: "booked", until: day(-1) }), /passed/);
+  assert.throws(() => statusLib.clean({ state: "booked", until: day(800) }), /two years/);
+  assert.throws(() => statusLib.clean({ state: "open", note: "x".repeat(91) }), /90/);
+  assert.deepEqual(statusLib.clean({ state: "heads-down", until: day(3), note: "  Back\n in   March " }), { state: "heads-down", until: null, note: "Back in March" });
+  assert.equal(statusLib.clean({ state: "booked", until: day(0) }).until, day(0));
+});
+
+test("status.set publishes one commit touching only the status bits of four files", async () => {
+  await withGitHub(async (repo) => {
+    const before = siteFiles();
+    const until = day(20);
+    const r = await call("status.set", { state: "booked", until, note: "One slot left for February" }, { cookie: signedIn() });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.equal(repo.patches, 1);
+    assert.match(repo.commits[repo.head].message, /^Backstage: status is now Booked until \d+ \w+ \(One slot left for February\)$/);
+    assert.deepEqual(JSON.parse(repo.file("data/status.json")), { state: "booked", until, note: "One slot left for February" });
+    const about = repo.file("about.html");
+    assert.match(about, /<p class="status is-booked"><i><\/i><span>Booked until \d+ \w+ · One slot left for February · <span data-abuja-time>/);
+    // outside the markers, every file is byte for byte what it was
+    const strip = (h) => h.replace(/<!-- data:(status-about|status-home) -->[\s\S]*?<!-- \/data:\1 -->/g, "").replace(/^Availability: .*$/m, "");
+    for (const f of ["about.html", "index.html", "llms.txt"]) assert.equal(strip(repo.file(f)), strip(before[f]), f);
+    assert.match(repo.file("index.html"), /Booked until \d+ \w+ and planning what comes next/);
+    assert.match(repo.file("llms.txt"), /^Availability: Booked until \d+ \w+ \d{4}; enquiries for work after that are welcome\. One slot left for February\.$/m);
+    // history, and the app reads it back
+    const g = await call("status.get", {}, { cookie: signedIn() });
+    assert.equal(g.data.status.state, "booked");
+    assert.match(g.data.history[0].summary, /^Booked until .* · One slot left for February$/);
+    // the same again changes nothing
+    const again = await call("status.set", { state: "booked", until, note: "One slot left for February" }, { cookie: signedIn() });
+    assert.equal(again.data.unchanged, true); assert.equal(repo.patches, 1);
+  });
+});
+
+test("if someone else commits mid-publish, Backstage starts again on top of their commit", async () => {
+  await withGitHub(async (repo) => {
+    repo.beforePatch = () => repo.otherCommit("about.html", repo.file("about.html").replace("Hi, I'm Charles Toriola.", "Hi, I'm Charles Toriola!"));
+    const r = await call("status.set", { state: "heads-down", note: "" }, { cookie: signedIn() });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    const about = repo.file("about.html");
+    assert.ok(about.includes("Hi, I'm Charles Toriola!"), "the other change survived");
+    assert.ok(about.includes('class="status is-heads-down"'), "and so did ours");
+  });
+});
+
+test("the daily job flips a past booking back to Open, and leaves everything else alone", async () => {
+  await withGitHub(async (repo) => {
+    const put = (s) => repo.otherCommit("data/status.json", JSON.stringify(s));
+    put({ state: "booked", until: day(0), note: "" });
+    assert.equal((await statusLib.revertIfDue()).changed, false); // booked through today
+    put({ state: "heads-down", until: null, note: "" });
+    assert.equal((await statusLib.revertIfDue()).changed, false);
+    put({ state: "booked", until: day(-1), note: "x" });
+    const out = await statusLib.revertIfDue();
+    assert.equal(out.changed, true);
+    assert.deepEqual(JSON.parse(repo.file("data/status.json")), { state: "open", until: null, note: "" });
+    assert.match(repo.commits[repo.head].message, /Back to Open automatically/);
+    assert.ok(repo.file("about.html").includes('<p class="status"><i></i><span>Open to contract and freelance work'));
+  });
+});
+
+test("the daily job checks CRON_SECRET when one is set", async () => {
+  const { default: cron } = await import("../api/cron.js");
+  const run = async (auth) => {
+    const res = { statusCode: 0, headers: {}, body: "", setHeader(k, v) { this.headers[k] = v; }, end(b) { this.body = b; } };
+    await cron({ headers: auth ? { authorization: auth } : {}, socket: { remoteAddress: "1.2.3.4" } }, res);
+    return res.statusCode;
+  };
+  config.cronSecret = "s3cret";
+  try {
+    assert.equal(await run(), 401);
+    assert.equal(await run("Bearer nope"), 401);
+    await withGitHub(async () => { assert.equal(await run("Bearer s3cret"), 200); });
+  } finally { config.cronSecret = ""; }
+});

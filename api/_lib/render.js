@@ -12,24 +12,34 @@ export function niceDate(iso) {
 // state: "open" | "booked" (with until: YYYY-MM-DD) | "heads-down"; note: optional short line
 export function statusLabel(s) {
   if (s.state === "booked" && s.until) return "Booked until " + niceDate(s.until);
-  if (s.state === "heads-down") return "Heads down right now";
+  if (s.state === "heads-down") return "Heads down on current work";
   return "Open to contract and freelance work";
 }
 
 // About page, under Get in touch
 export function renderStatusAbout(s) {
   const cls = s.state === "open" ? "status" : "status is-" + esc(s.state);
-  const note = s.note ? " · " + esc(s.note) : "";
+  const note = s.note ? " · " + esc(s.note.replace(/[.\s]+$/, "")) : "";
   return '<p class="' + cls + '"><i></i><span>' + esc(statusLabel(s)) + note +
     ' · <span data-abuja-time>--:--</span> in Abuja (WAT, GMT+1)</span></p>';
 }
 
 // Home page sign-off line
 export function renderStatusHome(s) {
-  const lead = s.state === "booked" && s.until
-    ? "Booked until " + niceDate(s.until) + ", and happy to plan what comes after"
-    : s.state === "heads-down" ? "Heads down on current work right now, but say hello" : "Open to contract and freelance work";
-  return '<span class="dim">' + esc(lead) + ", from Abuja (WAT, GMT+1). Email is the fastest way to reach me.</span>";
+  if (s.state === "booked" && s.until)
+    return '<span class="dim">Booked until ' + esc(niceDate(s.until)) + " and planning what comes next, from Abuja (WAT, GMT+1). Email is the fastest way to reach me.</span>";
+  if (s.state === "heads-down")
+    return '<span class="dim">Heads down on current work right now, from Abuja (WAT, GMT+1). Email still reaches me, just a little slower.</span>';
+  return '<span class="dim">Open to contract and freelance work, from Abuja (WAT, GMT+1). Email is the fastest way to reach me.</span>';
+}
+
+// llms.txt, for AI assistants: one line starting "Availability: "
+export function renderAvailability(s) {
+  const year = s.until ? " " + s.until.slice(0, 4) : "";
+  const note = s.note ? " " + s.note.replace(/[.\s]+$/, "") + "." : "";
+  if (s.state === "booked" && s.until) return "Availability: Booked until " + niceDate(s.until) + year + "; enquiries for work after that are welcome." + note;
+  if (s.state === "heads-down") return "Availability: Heads down on current work; enquiries are welcome, replies may be slower." + note;
+  return "Availability: Open to new contract and freelance work." + note;
 }
 
 // Home page logo row: one <li> per client, in order

@@ -102,12 +102,26 @@ for c in cases:
     title = html.unescape(re.search(r"<title>(.*?) — Charles Toriola</title>", t).group(1))
     desc = html.unescape(re.search(r'<meta name="description" content="([^"]*)"', t).group(1))
     case_lines.append("- [%s](%s/work/%s): %s" % (title, BASE, c, desc.replace("Case study: ", "")))
+# Availability follows Backstage's status light (data/status.json). Same wording as
+# renderAvailability() in api/_lib/render.js; a test checks the two agree.
+import json
+_st = json.load(open("data/status.json", encoding="utf-8"))
+_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+def _availability(s):
+    note = (" " + re.sub(r"[.\s]+$", "", s["note"]) + ".") if s.get("note") else ""
+    if s.get("state") == "booked" and s.get("until"):
+        y, m, d = s["until"].split("-")
+        return "Availability: Booked until %d %s %s; enquiries for work after that are welcome.%s" % (int(d), _MONTHS[int(m) - 1], y, note)
+    if s.get("state") == "heads-down":
+        return "Availability: Heads down on current work; enquiries are welcome, replies may be slower." + note
+    return "Availability: Open to new contract and freelance work." + note
 llms = """# Charles Toriola
 
 > Charles Toriola is a design engineer and creative lead based in Abuja, Nigeria: a full stack developer, graphic designer, videographer and multimedia specialist in one person. He builds web apps end to end, designs brand identities and posters, shoots and grades event films, and runs multi-camera livestream production. He is Creative Lead at PrimeTEK Group and takes on contract and freelance work in Abuja and remotely.
 
 Roles: %(roles)s.
 Location: Abuja, FCT, Nigeria.
+%(availability)s
 Contact: toriola333@gmail.com · +234 816 629 5770 · %(base)s/about
 
 ## What he does
@@ -127,6 +141,6 @@ Contact: toriola333@gmail.com · +234 816 629 5770 · %(base)s/about
 ## Case studies
 
 %(cases)s
-""" % dict(roles=", ".join(ROLES), base=BASE, cases="\n".join(case_lines))
+""" % dict(roles=", ".join(ROLES), base=BASE, cases="\n".join(case_lines), availability=_availability(_st))
 open("llms.txt", "w", encoding="utf-8").write(llms)
 print("llms.txt")

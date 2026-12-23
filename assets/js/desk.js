@@ -64,6 +64,15 @@
     win.style.left = Math.max(16, (W - win.offsetWidth) / 2 + n * 24) + "px";
     win.style.top = Math.max(opts.minTop || 70, (H - win.offsetHeight) / 2 - 30 + n * 24) + "px";
     raise(win);
+    // content that arrives later can make a window taller: keep it on screen
+    if (window.ResizeObserver) {
+      const minTop = opts.minTop || 70;
+      new ResizeObserver(function () {
+        if (small()) return;
+        const over = win.offsetTop + win.offsetHeight - (window.innerHeight - 16);
+        if (over > 0) win.style.top = Math.max(minTop, win.offsetTop - over) + "px";
+      }).observe(win);
+    }
     win._onClose = opts.onClose;
     win.addEventListener("pointerdown", function () { raise(win); });
     bar.querySelector(".close").addEventListener("click", function () { close(win); });
