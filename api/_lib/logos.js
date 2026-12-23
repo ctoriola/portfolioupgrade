@@ -45,7 +45,7 @@ export function check(items, known) {
       const buf = Buffer.from(String(item.upload.base64 || ""), "base64");
       if (buf.length > MAX_BYTES) throw new HttpError(400, name + " is too big even after shrinking. Try a simpler file.");
       const info = imageInfo(buf);
-      if (!info) throw new HttpError(400, name + " isn't an image Backstage can use.");
+      if (!info || (info.type !== "png" && info.type !== "webp")) throw new HttpError(400, name + " isn't an image Backstage can use.");
       if (info.width > 1600 || info.height > 600 || info.width < 8 || info.height < 8) throw new HttpError(400, name + " came out an odd size. Try another file.");
       const src = "/assets/img/clients/" + slug(name) + "-" + token(4).toLowerCase().replace(/[^a-z0-9]/g, "x") + "." + info.ext;
       extra.push({ path: src.slice(1), base64: buf.toString("base64") });

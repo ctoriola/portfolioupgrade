@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kind words — Charles Toriola</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f4f4f4">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/assets/img/icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Young+Serif&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/style.css?v=202612241900">
+<link rel="stylesheet" href="/assets/css/kind-words.css?v=202612241900">
+</head>
+<body data-page="kind-words" class="kw-page">
+
+<header class="kw-top"><a href="/" class="kw-home">Charles Toriola</a></header>
+
+<main class="kw" id="kw">
+  <section class="kw-panel" id="kw-loading"><p class="dim">Opening your link…</p></section>
+
+  <section class="kw-panel kw-center" id="kw-error" hidden>
+    <span data-px="folder" data-scale="4"></span>
+    <h1>This link isn't working</h1>
+    <p class="dim" id="kw-error-text"></p>
+    <p><a class="link" href="/">See Charles's work</a></p>
+  </section>
+
+  <form class="kw-panel" id="kw-form" novalidate hidden>
+    <span class="kw-icon" data-px="bubble" data-scale="3"></span>
+    <h1 id="kw-hello">Thanks for doing this.</h1>
+    <p class="kw-lede">A few honest lines about working with Charles go a long way. Here's what helps most:</p>
+    <ul class="kw-tips">
+      <li><b>Say what changed.</b> What was it like before, and after? "Our proposals finally look like the company we are" beats "great designer".</li>
+      <li><b>Keep it short.</b> One to three sentences is plenty.</li>
+      <li><b>Sound like you.</b> No need to be formal.</li>
+    </ul>
+
+    <label class="kw-field" for="kw-quote"><span>Your words <em id="kw-count"></em></span>
+      <textarea id="kw-quote" name="quote" rows="5" required placeholder="Working with Charles…"></textarea></label>
+
+    <div class="kw-row">
+      <label class="kw-field" for="kw-name"><span>Your name</span><input id="kw-name" name="name" autocomplete="name" required></label>
+      <label class="kw-field" for="kw-role"><span>Your role <i>optional</i></span><input id="kw-role" name="role" autocomplete="organization-title" placeholder="e.g. Marketing lead"></label>
+    </div>
+    <label class="kw-field" for="kw-company"><span>Company or organisation <i>optional</i></span><input id="kw-company" name="company" autocomplete="organization"></label>
+
+    <div class="kw-photo">
+      <span class="kw-avatar" id="kw-avatar" aria-hidden="true"></span>
+      <div>
+        <label class="kw-photo-btn"><input type="file" id="kw-photo" accept="image/*" class="sr-only">Add a photo</label>
+        <button type="button" class="kw-link" id="kw-photo-remove" hidden>Remove</button>
+        <p class="dim">Optional. A friendly headshot works best.</p>
+      </div>
+    </div>
+
+    <label class="kw-check"><input type="checkbox" id="kw-show" checked><span>Show my name and photo with this. <i>Untick to appear as "A client" with your role and company.</i></span></label>
+    <label class="kw-check"><input type="checkbox" id="kw-consent" required><span>Charles can show these words on charlestoriola.com, and may trim them for length.</span></label>
+
+    <div class="kw-hp" aria-hidden="true"><label>Website <input type="text" id="kw-website" name="website" tabindex="-1" autocomplete="off"></label></div>
+
+    <div class="kw-preview" aria-hidden="true">
+      <p class="kw-preview-label">How it'll look</p>
+      <figure class="kind-word"><blockquote><p id="kw-p-quote"></p></blockquote><figcaption><span class="kw-p-photo" id="kw-p-photo"></span><span><b id="kw-p-name"></b><small id="kw-p-who"></small></span></figcaption></figure>
+    </div>
+
+    <div class="kw-send"><button class="btn-touch" type="submit" id="kw-submit">Send to Charles</button><p class="kw-msg" id="kw-msg" role="status" aria-live="polite"></p></div>
+  </form>
+
+  <section class="kw-panel kw-center" id="kw-thanks" hidden>
+    <span class="kw-icon" data-px="peace" data-scale="5"></span>
+    <h1 id="kw-thanks-title">Thank you!</h1>
+    <p class="kw-lede">Charles will read it soon. Nothing goes on the site until he's had a look.</p>
+    <p><a class="link" href="/">See Charles's work</a></p>
+  </section>
+</main>
+
+<script src="/assets/js/common.js?v=202612241900"></script>
+<script src="/assets/js/kind-words.js?v=202612241900"></script>
+</body>
+</html>

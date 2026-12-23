@@ -41,6 +41,8 @@ Backstage (private admin at `/backstage`)
 - `api/rpc.js`: the one server function (Vercel). Every action is `POST /api/rpc` with `{ action, payload }`, only from the site's own pages
 - `api/_lib/`: settings, signed session cookie, rate limits, Firestore (REST, no dependencies), Resend email, GitHub commits, page markers and renderers
 - `data/*.json`: published content (status, client logos, testimonials). Pages hold it between `<!-- data:NAME -->` markers; Backstage rewrites only what's inside them and commits the change
+- Apps: Status (`api/_lib/status.js`, plus `api/cron.js`, a daily job that ends bookings and breaks), Logo wall (`api/_lib/logos.js`) and Kind words (`api/_lib/kind.js`)
+- `kind-words.html`, `assets/js/kind-words.js`: the testimonial form a client opens from their private, single-use invite link; submissions wait privately until approved in Backstage
 - `firestore.rules`: denies all direct access; only the server touches the private data
 - Settings live in Vercel's environment variables (names in `.env.example`, never values in the repo)
 
