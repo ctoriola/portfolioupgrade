@@ -54,20 +54,24 @@ export async function commitFiles(files, message) {
 }
 
 // Read `paths` as they are in the latest commit, let `change(current)` return
-// { path: newText }, and commit whatever differs on top of that same commit.
+// { path: newText }, and commit whatever differs on top of that same commit,
+// plus any new binary files in `extra` ([{ path, base64 }]).
 // If something else lands in between, start again from the new commit.
-export async function publish(paths, change, message, attempts = 3) {
+export async function publish(paths, change, message, { attempts = 3, extra = [] } = {}) {
   if (local()) {
     const current = {};
     for (const p of paths) current[p] = await readFile(p);
     const next = change(current);
     const files = Object.keys(next).filter((p) => next[p] !== current[p]);
-    for (const p of files) {
+    const write = (p, data) => {
       const out = path.join(process.env.DEV_OVERLAY, p);
       fs.mkdirSync(path.dirname(out), { recursive: true });
-      fs.writeFileSync(out, next[p]);
-    }
-    return { sha: "local-" + Date.now(), url: "", files, unchanged: !files.length };
+      fs.writeFileSync(out, data);
+    };
+    for (const p of files) write(p, next[p]);
+    for (const f of extra) write(f.path, Buffer.from(f.base64, "base64"));
+    const all = files.concat(extra.map((f) => f.path));
+    return { sha: "local-" + Date.now(), url: "", files: all, unchanged: !all.length };
   }
   for (let i = 1; ; i++) {
     const ref = await gh("/git/ref/heads/" + branch());
@@ -76,7 +80,7 @@ export async function publish(paths, change, message, attempts = 3) {
     const current = {};
     await Promise.all(paths.map(async (p) => { current[p] = await readFile(p, head); }));
     const next = change(current);
-    const files = Object.keys(next).filter((p) => next[p] !== current[p]).map((p) => ({ path: p, content: next[p] }));
+    const files = Object.keys(next).filter((p) => next[p] !== current[p]).map((p) => ({ path: p, content: next[p] })).concat(extra);
     if (!files.length) return { sha: head, url: "", files: [], unchanged: true };
     try {
       const out = await commitOnto(head, parent.tree.sha, files, message);

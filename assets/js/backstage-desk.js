@@ -107,7 +107,7 @@
       '<div class="bs-preview"><p class="bs-preview-label">About page</p><p class="bs-preview-about"><i></i><span></span></p>' +
       '<p class="bs-preview-label">Home page</p><p class="bs-preview-home"></p></div>' +
       '<div class="bs-go-row"><button type="button" class="bs-btn st-go">Make it live</button><span class="st-same"></span></div>' +
-      '<ol class="bs-steps" hidden><li data-step="save">Saving to GitHub</li><li data-step="build">Vercel builds the site</li><li data-step="live">Live on charlestoriola.com</li></ol>' +
+      STEPS +
       '</div><div class="bs-history"><h4>Recent changes</h4><ul></ul></div></div>';
 
     const q = (sel) => target.querySelector(sel);
@@ -156,64 +156,277 @@
     drawHistory(info.history);
     draw();
 
-    function step(name, state, extra) {
-      const li = q('.bs-steps [data-step="' + name + '"]');
-      li.className = state;
-      const old = li.querySelector(".bs-step-extra"); if (old) old.remove();
-      if (extra) { extra.classList.add("bs-step-extra"); li.appendChild(extra); }
-    }
     go.addEventListener("click", async function () {
       const s = draw();
       if (go.disabled) return;
       publishing = true; draw();
-      q(".bs-steps").hidden = false;
-      target.querySelectorAll(".bs-steps li").forEach(function (li) { li.className = ""; const x = li.querySelector(".bs-step-extra"); if (x) x.remove(); });
-      step("save", "doing");
-      let out;
-      try { out = await B.rpc("status.set", s); }
-      catch (e) { publishing = false; step("save", "failed", el("span", "", e.message)); draw(); B.sound("error"); return; }
-      const link = el("a", "bs-link", "commit"); if (out.url) { link.href = out.url; link.target = "_blank"; link.rel = "noopener"; }
-      step("save", "done", out.url ? link : null);
-      live.state = s.state; live.until = s.until; live.note = s.note;
-      if (out.history) drawHistory(out.history);
-      step("build", "doing", el("span", "", "usually under a minute"));
-      const ok = await waitUntilLive(s);
+      const out = await goLive(target, {
+        send: function () { return B.rpc("status.set", s); },
+        url: "/data/status.json", check: function (j) { return sameStatus(j, s); }, see: "/about",
+        saved: function (o) { live.state = s.state; live.until = s.until; live.note = s.note; if (o.history) drawHistory(o.history); },
+      });
       publishing = false; draw();
-      if (!ok) { step("build", "slow", el("span", "", "taking longer than usual; it'll show up shortly")); return; }
-      step("build", "done");
-      const see = el("a", "bs-link", "see it"); see.href = "/about"; see.target = "_blank"; see.rel = "noopener";
-      step("live", "done", see);
-      B.sound("unlock");
-      q(".bs-light").classList.remove("flash"); void q(".bs-light").offsetWidth; q(".bs-light").classList.add("flash");
-      loadStatus();
-      toast("Live: " + statusText(s) + ".");
+      if (out && out.live) {
+        q(".bs-light").classList.remove("flash"); void q(".bs-light").offsetWidth; q(".bs-light").classList.add("flash");
+        loadStatus();
+        toast("Live: " + statusText(s) + ".");
+      }
     });
     return w;
   }
 
-  // Poll the published copy until it says what we just sent (Vercel takes ~30-60 s)
-  async function waitUntilLive(s) {
+  // ---------- going live: shared by every app that publishes ----------
+  const STEPS = '<ol class="bs-steps" hidden><li data-step="save">Saving to GitHub</li><li data-step="build">Vercel builds the site</li><li data-step="live">Live on charlestoriola.com</li></ol>';
+  // o: send() -> server reply, url + check(json, reply) to spot the live copy, see (link), saved(reply)
+  async function goLive(root, o) {
+    const ol = root.querySelector(".bs-steps");
+    function step(name, state, extra) {
+      const li = ol.querySelector('[data-step="' + name + '"]');
+      li.className = state;
+      const old = li.querySelector(".bs-step-extra"); if (old) old.remove();
+      if (extra) { extra.classList.add("bs-step-extra"); li.appendChild(extra); }
+    }
+    const link = function (text, href) { const a = el("a", "bs-link", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; };
+    ol.hidden = false;
+    ol.querySelectorAll("li").forEach(function (li) { li.className = ""; const x = li.querySelector(".bs-step-extra"); if (x) x.remove(); });
+    step("save", "doing");
+    let out;
+    try { out = await o.send(); } catch (e) { step("save", "failed", el("span", "", e.message)); B.sound("error"); return null; }
+    if (out.unchanged) { ol.hidden = true; toast("Nothing to change: the site already says that."); return out; }
+    step("save", "done", out.url ? link("commit", out.url) : null);
+    if (o.saved) o.saved(out);
+    step("build", "doing", el("span", "", "usually under a minute"));
+    const ok = await waitFor(o.url, function (j) { return o.check(j, out); });
+    if (!ok) { step("build", "slow", el("span", "", "taking longer than usual; it'll show up shortly")); return out; }
+    step("build", "done");
+    step("live", "done", link("see it", o.see));
+    B.sound("unlock");
+    out.live = true;
+    return out;
+  }
+  // Poll a published file until it matches (Vercel takes ~30-60 s to rebuild)
+  async function waitFor(url, test) {
     const deadline = Date.now() + 5 * 60e3;
     while (Date.now() < deadline) {
-      try {
-        const now = await (await fetch("/data/status.json?t=" + Date.now(), { cache: "no-store" })).json();
-        if (sameStatus(now, s)) return true;
-      } catch (e) {}
+      try { if (test(await (await fetch(url + "?t=" + Date.now(), { cache: "no-store" })).json())) return true; } catch (e) {}
       await new Promise(function (r) { setTimeout(r, 4000); });
     }
     return false;
   }
 
+  // ---------- the Logo wall app ----------
+  // New logos are trimmed and shrunk here, in the browser, before they're sent
+  function trimBox(ctx, W, H) {
+    const d = ctx.getImageData(0, 0, W, H).data;
+    const at = function (x, y) { const i = (y * W + x) * 4; return [d[i], d[i + 1], d[i + 2], d[i + 3]]; };
+    const corner = at(0, 0), clear = corner[3] < 10;
+    const isContent = clear
+      ? function (i) { return d[i + 3] >= 10; }
+      : function (i) { return d[i + 3] < 250 || Math.abs(d[i] - corner[0]) > 24 || Math.abs(d[i + 1] - corner[1]) > 24 || Math.abs(d[i + 2] - corner[2]) > 24; };
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (isContent((y * W + x) * 4)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 < 0) return { x: 0, y: 0, w: W, h: H };
+    const pad = 2;
+    x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(W - 1, x1 + pad); y1 = Math.min(H - 1, y1 + pad);
+    return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  }
+  const toBlob = (c, type, q) => new Promise(function (r) { c.toBlob(r, type, q); });
+  const toBase64 = (blob) => new Promise(function (r, j) { const f = new FileReader(); f.onload = function () { r(String(f.result).split(",")[1]); }; f.onerror = j; f.readAsDataURL(blob); });
+  async function shrinkLogo(file) {
+    if (!/^image\/(png|jpeg|webp|svg\+xml|gif|avif)$/.test(file.type)) throw new Error(file.name + " isn't a PNG, JPG, WebP or SVG.");
+    if (file.size > 15e6) throw new Error(file.name + " is over 15 MB.");
+    const src = URL.createObjectURL(file);
+    try {
+      const img = new Image(); img.src = src;
+      try { await img.decode(); } catch (e) { throw new Error("Couldn't open " + file.name + "."); }
+      const w = img.naturalWidth || 600, h = img.naturalHeight || 240;
+      const k = file.type === "image/svg+xml" ? 1200 / Math.max(w, h) : Math.min(1, 1600 / Math.max(w, h));
+      const W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
+      const work = document.createElement("canvas"); work.width = W; work.height = H;
+      const wc = work.getContext("2d", { willReadFrequently: true }); wc.drawImage(img, 0, 0, W, H);
+      const box = trimBox(wc, W, H);
+      const s = Math.min(1, 120 / box.h, 600 / box.w);
+      const out = document.createElement("canvas"); out.width = Math.max(8, Math.round(box.w * s)); out.height = Math.max(8, Math.round(box.h * s));
+      const oc = out.getContext("2d"); oc.imageSmoothingQuality = "high";
+      oc.drawImage(work, box.x, box.y, box.w, box.h, 0, 0, out.width, out.height);
+      let blob = await toBlob(out, "image/webp", 0.9);
+      if (!blob || blob.type !== "image/webp") blob = await toBlob(out, "image/png"); // Safari can't make WebP
+      return { blob: blob, width: out.width, height: out.height, url: URL.createObjectURL(blob), base64: await toBase64(blob) };
+    } finally { URL.revokeObjectURL(src); }
+  }
+  const niceName = (filename) => filename.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").replace(/\b(logo|final|copy|v\d+)\b/gi, "").replace(/\s+/g, " ").trim()
+    .replace(/\b\w/g, function (c) { return c.toUpperCase(); }) || "New logo";
+  // wide logos sit smaller, square ones bigger (fitted to the current five)
+  const startSize = (w, h) => Math.round(Math.min(64, Math.max(28, 58 / Math.pow(w / h, 0.35))));
+
   async function openLogos() {
     const w = appWindow("logos", "Logo wall", "grid", '<div class="bs-soon"><p class="bs-loading">Loading logos…</p></div>');
-    try {
-      const list = await (await fetch("/data/clients.json", { cache: "no-store" })).json();
-      const row = list.map(function (c) { return '<li><img src="' + esc(c.src) + '" alt="' + esc(c.name) + '"><span>' + esc(c.name) + "</span></li>"; }).join("");
-      w.querySelector(".window-body").innerHTML = '<div class="bs-soon"><h3>' + list.length + " logos on the home page</h3>" +
-        '<ul class="bs-logos">' + row + "</ul>" +
-        '<p class="bs-next"><b>Coming in the next build.</b> Drop in a new logo (Backstage resizes it), drag to reorder, or take one down.</p></div>';
-    } catch (e) { fail(e); }
+    if (w._built) return w;
+    w._built = true;
+    const target = w.querySelector(".window-body");
+    let info;
+    try { info = await B.rpc("logos.get"); } catch (e) { target.innerHTML = '<div class="bs-soon"><p>' + esc(e.message) + "</p></div>"; return w; }
+    const L = info.limits;
+    let live = [], wall = [], down = [], keySeq = 0, busy = false;
+    function load(data) {
+      live = data.clients.map(function (c) { return { name: c.name, h: c.h, src: c.src }; });
+      wall = data.clients.map(function (c) { return { key: ++keySeq, name: c.name, h: c.h, src: c.src, url: c.src, width: c.width, height: c.height }; });
+      down = (data.bin || []).map(function (c) { return { key: ++keySeq, name: c.name, h: c.h, src: c.src, url: c.src, width: c.width, height: c.height, binned: true }; });
+    }
+    load(info);
+
+    target.innerHTML =
+      '<div class="bs-logo-app">' +
+      '<div class="bs-logo-preview"><p>Brands I\'ve designed, built and filmed for</p><ul></ul><span>Home page preview</span></div>' +
+      '<ul class="bs-logo-cards" aria-label="Logos, in order"></ul>' +
+      '<label class="bs-drop"><input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" multiple class="sr-only">' +
+      '<b>+ Add a logo</b><span>PNG, JPG, WebP or SVG. Drop files here or click. Backstage trims and shrinks them.</span></label>' +
+      '<div class="bs-taken" hidden><h4>Taken down</h4><ul></ul></div>' +
+      '<div class="bs-go-row"><button type="button" class="bs-btn st-go">Make it live</button><span class="st-same"></span></div>' +
+      STEPS +
+      '<div class="bs-history"><h4>Recent changes</h4><ul></ul></div></div>';
+    const q = (sel) => target.querySelector(sel);
+    const cards = q(".bs-logo-cards"), go = q(".st-go");
+
+    function payload() { return wall.map(function (c) { return c.upload ? { name: c.name.trim(), h: c.h, upload: { base64: c.upload } } : { name: c.name.trim(), h: c.h, src: c.src }; }); }
+    function changed() {
+      if (wall.some(function (c) { return c.upload; })) return true;
+      return JSON.stringify(payload()) !== JSON.stringify(live);
+    }
+    function drawPreview() {
+      const ul = q(".bs-logo-preview ul"); ul.innerHTML = "";
+      wall.forEach(function (c) {
+        const li = el("li"), img = el("img"); img.src = c.url; img.alt = c.name; img.style.setProperty("--h", c.h + "px");
+        li.appendChild(img); ul.appendChild(li);
+      });
+    }
+    function drawState() {
+      const empty = wall.some(function (c) { return !c.name.trim(); });
+      go.disabled = busy || !changed() || !wall.length || empty;
+      q(".st-same").textContent = busy ? "" : !wall.length ? "Keep at least one logo." : empty ? "Every logo needs a name." : !changed() ? "That's what the home page shows now." : wall.length + " logos";
+    }
+    function move(i, to) {
+      if (to < 0 || to >= wall.length || to === i) return;
+      const item = wall.splice(i, 1)[0]; wall.splice(to, 0, item); draw();
+      const g = cards.querySelector('[data-key="' + item.key + '"] .bs-grip'); if (g) g.focus();
+    }
+    function card(c, i) {
+      const li = el("li", "bs-logo-card" + (c.upload ? " is-new" : "")); li.dataset.key = c.key;
+      const grip = el("button", "bs-grip"); grip.type = "button"; grip.setAttribute("aria-label", "Move " + c.name + ". Use the up and down arrow keys.");
+      grip.innerHTML = "<i></i><i></i><i></i>";
+      const thumb = el("span", "bs-logo-thumb"); const img = el("img"); img.src = c.url; img.alt = ""; thumb.appendChild(img);
+      const name = el("input", "bs-logo-name"); name.type = "text"; name.value = c.name; name.maxLength = 60; name.setAttribute("aria-label", "Name"); name.placeholder = "Name";
+      const size = el("label", "bs-logo-size"); const r = el("input"); r.type = "range"; r.min = L.hMin; r.max = L.hMax; r.value = c.h; r.setAttribute("aria-label", "Size of " + c.name);
+      const out = el("output", "", c.h + "px"); size.appendChild(r); size.appendChild(out);
+      const del = el("button", "bs-logo-del"); del.type = "button"; del.setAttribute("aria-label", "Take " + c.name + " down");
+      del.innerHTML = '<span data-px="close" data-scale="1"></span>';
+      [grip, thumb, name, size, del].forEach(function (n) { li.appendChild(n); });
+      if (c.upload) li.appendChild(el("em", "bs-new", "new"));
+      name.addEventListener("input", function () { c.name = name.value; drawPreview(); drawState(); });
+      r.addEventListener("input", function () { c.h = +r.value; out.textContent = c.h + "px"; drawPreview(); drawState(); });
+      del.addEventListener("click", function () {
+        wall.splice(wall.indexOf(c), 1);
+        if (!c.upload) down.unshift(c); // new uploads just go
+        B.sound("bin"); draw();
+      });
+      grip.addEventListener("keydown", function (e) {
+        const at = wall.indexOf(c);
+        if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); move(at, at - 1); }
+        if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); move(at, at + 1); }
+      });
+      // drag by the grip to reorder
+      grip.addEventListener("pointerdown", function (e) {
+        e.preventDefault(); grip.setPointerCapture(e.pointerId); li.classList.add("dragging");
+        const onMove = function (ev) {
+          const others = Array.prototype.slice.call(cards.children).filter(function (x) { return x !== li; });
+          let to = others.length;
+          for (let k = 0; k < others.length; k++) { const b = others[k].getBoundingClientRect(); if (ev.clientY < b.top + b.height / 2) { to = k; break; } }
+          const from = wall.indexOf(c);
+          if (to !== from) { wall.splice(from, 1); wall.splice(to, 0, c); cards.insertBefore(li, others[to] || null); drawPreview(); drawState(); }
+        };
+        const onUp = function () { grip.removeEventListener("pointermove", onMove); grip.removeEventListener("pointerup", onUp); li.classList.remove("dragging"); B.sound("pop"); };
+        grip.addEventListener("pointermove", onMove); grip.addEventListener("pointerup", onUp);
+      });
+      return li;
+    }
+    function drawDown() {
+      const box = q(".bs-taken"), ul = box.querySelector("ul"); ul.innerHTML = "";
+      box.hidden = !down.length;
+      down.forEach(function (c) {
+        const li = el("li"); const img = el("img"); img.src = c.url; img.alt = "";
+        li.appendChild(img); li.appendChild(el("span", "", c.name + (c.binned ? "" : " (until you make it live)")));
+        const b = el("button", "bs-link", "Put back"); b.type = "button";
+        b.addEventListener("click", function () { down.splice(down.indexOf(c), 1); wall.push(c); B.sound("pop"); draw(); });
+        li.appendChild(b); ul.appendChild(li);
+      });
+    }
+    function drawHistory(list) {
+      const ul = q(".bs-history ul"); ul.innerHTML = "";
+      if (!list.length) { ul.appendChild(el("li", "bs-fine", "Nothing yet. Your changes will be listed here.")); return; }
+      list.forEach(function (h) {
+        const li = el("li");
+        li.appendChild(el("time", "", new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" }).format(new Date(h.at))));
+        li.appendChild(el("span", "", h.summary));
+        if (h.url) { const a = el("a", "bs-link", "commit"); a.href = h.url; a.target = "_blank"; a.rel = "noopener"; li.appendChild(a); }
+        ul.appendChild(li);
+      });
+    }
+    function draw() {
+      cards.innerHTML = ""; wall.forEach(function (c, i) { cards.appendChild(card(c, i)); });
+      PX.renderIcons(cards); drawPreview(); drawDown(); drawState();
+    }
+
+    async function add(files) {
+      const room = L.uploads - wall.filter(function (c) { return c.upload; }).length;
+      const list = Array.prototype.slice.call(files).slice(0, Math.max(0, room));
+      if (files.length > list.length) toast("Up to " + L.uploads + " new logos at a time.");
+      for (const f of list) {
+        if (wall.length >= L.logos) { toast("That's " + L.logos + " logos, the most the wall takes."); break; }
+        try {
+          const s = await shrinkLogo(f);
+          wall.push({ key: ++keySeq, name: niceName(f.name), h: startSize(s.width, s.height), url: s.url, upload: s.base64, width: s.width, height: s.height });
+          B.sound("pop"); draw();
+          const n = cards.lastChild.querySelector(".bs-logo-name"); n.focus(); n.select();
+        } catch (e) { fail(e); }
+      }
+    }
+    const input = q(".bs-drop input");
+    input.addEventListener("change", function () { add(input.files); input.value = ""; });
+    const drop = q(".bs-drop");
+    ["dragenter", "dragover"].forEach(function (t) { w.addEventListener(t, function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, "Files") >= 0) { e.preventDefault(); drop.classList.add("hot"); } }); });
+    ["dragleave", "drop"].forEach(function (t) { w.addEventListener(t, function () { drop.classList.remove("hot"); }); });
+    w.addEventListener("drop", function (e) { if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); add(e.dataTransfer.files); } });
+
+    go.addEventListener("click", async function () {
+      if (go.disabled) return;
+      busy = true; drawState();
+      const out = await goLive(target, {
+        send: function () { return B.rpc("logos.save", { items: payload() }); },
+        url: "/data/clients.json", see: "/#work",
+        check: function (j, o) { return JSON.stringify(j) === JSON.stringify(o.clients); },
+        saved: function () {},
+      });
+      busy = false;
+      if (out && !out.unchanged) {
+        try { const fresh = await B.rpc("logos.get"); load(fresh); drawHistory(fresh.history); } catch (e) {}
+        draw(); refreshSummary();
+        if (out.live) toast("Live: the logo wall is updated.");
+      } else drawState();
+    });
+    // from the Bin: move a taken-down logo back onto the wall (not live until Make it live)
+    w._putBack = function (src) {
+      const c = down.find(function (x) { return x.src === src; });
+      if (!c) return;
+      down.splice(down.indexOf(c), 1); wall.push(c); B.sound("pop"); draw();
+      toast(c.name + " is back on the wall. Make it live when you're ready.");
+    };
+    drawHistory(info.history);
+    draw();
+    return w;
   }
+
   function openKind() {
     appWindow("kind", "Kind words", "bubble", soon("bubble", 4, "No testimonials yet", summary.pending ? summary.pending + " waiting for you." : "",
       "Send a client a private link. They write a few words, you read them here, tidy them if needed, and approve the ones that go on the site."));
@@ -238,9 +451,26 @@
     const w = appWindow("bin", "Bin", "trash", '<div class="bs-soon"><p class="bs-loading">Looking in the bin…</p></div>');
     const target = w.querySelector(".window-body");
     async function draw() {
-      let list = [];
-      try { list = (await B.rpc("notes.bin")).notes; } catch (e) { return fail(e); }
+      let list = [], logos = [];
+      try {
+        const got = await Promise.all([B.rpc("notes.bin"), B.rpc("logos.get")]);
+        list = got[0].notes; logos = got[1].bin;
+      } catch (e) { return fail(e); }
       target.innerHTML = "";
+      if (logos.length) {
+        target.appendChild(el("h3", "bs-bin-title", logos.length + (logos.length === 1 ? " logo" : " logos") + " taken down"));
+        const lu = el("ul", "bs-taken-bin");
+        logos.forEach(function (c) {
+          const li = el("li"); const img = el("img"); img.src = c.src; img.alt = "";
+          li.appendChild(img); li.appendChild(el("span", "", c.name));
+          const b = el("button", "bs-link", "Back on the wall"); b.type = "button";
+          b.addEventListener("click", async function () { const lw = await openLogos(); if (lw._putBack) lw._putBack(c.src); });
+          li.appendChild(b); lu.appendChild(li);
+        });
+        target.appendChild(lu);
+        target.appendChild(el("p", "bs-fine", "Taken-down logos wait here for 30 days. Putting one back takes you to the Logo wall to make it live."));
+        if (!list.length) return;
+      }
       if (!list.length) {
         target.innerHTML = soon("trash", 4, "The bin is empty", "Binned notes wait here for 30 days, then go for good.", "Unpublished logos and hidden testimonials will rest here too.").replace(/<p class="bs-next">.*<\/p>/, "");
         PX.renderIcons(target); return;

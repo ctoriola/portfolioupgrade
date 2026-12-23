@@ -1,10 +1,16 @@
 // Small helpers for Vercel's Node request/response objects.
 import { HttpError } from "./config.js";
 
-const MAX_BODY = 64 * 1024; // larger uploads (logos, photos) get their own limit later
+// Requests up to MAX_BODY are read; each action then has its own, smaller limit
+// (64 KB unless it accepts uploads), checked in rpc.js.
+export const MAX_BODY = 3 * 1024 * 1024;
+export const DEFAULT_LIMIT = 64 * 1024;
 
 export async function readJson(req) {
-  if (req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body)) return req.body;
+  if (req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body)) {
+    Object.defineProperty(req.body, "__size", { value: JSON.stringify(req.body).length });
+    return req.body;
+  }
   let raw = typeof req.body === "string" ? req.body : "";
   if (!raw) {
     raw = await new Promise((resolve, reject) => {
@@ -15,7 +21,10 @@ export async function readJson(req) {
     });
   }
   if (!raw) return {};
-  try { return JSON.parse(raw); } catch { throw new HttpError(400, "Couldn't read that request."); }
+  let body;
+  try { body = JSON.parse(raw); } catch { throw new HttpError(400, "Couldn't read that request."); }
+  if (body && typeof body === "object") Object.defineProperty(body, "__size", { value: Buffer.byteLength(raw) });
+  return body;
 }
 
 export function send(res, status, data, headers = {}) {

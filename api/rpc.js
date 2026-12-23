@@ -1,13 +1,14 @@
 // Backstage's one server function. POST /api/rpc with { action, payload }.
 // Every action runs here so the site stays far under Vercel's function limit.
 import { config, HttpError } from "./_lib/config.js";
-import { readJson, send, clientIp, originOf } from "./_lib/http.js";
+import { readJson, send, clientIp, originOf, DEFAULT_LIMIT } from "./_lib/http.js";
 import { readSession } from "./_lib/session.js";
 import * as auth from "./_lib/actions/auth.js";
 import { health } from "./_lib/actions/health.js";
 import * as notes from "./_lib/actions/notes.js";
 import * as desk from "./_lib/actions/desk.js";
 import * as status from "./_lib/actions/status.js";
+import * as logos from "./_lib/actions/logos.js";
 
 // public: anyone may call; admin: needs a valid session
 const ACTIONS = {
@@ -25,6 +26,8 @@ const ACTIONS = {
   "notes.emptyBin": { run: notes.emptyBin, access: "admin" },
   "status.get": { run: status.get, access: "admin" },
   "status.set": { run: status.set, access: "admin" },
+  "logos.get": { run: logos.get, access: "admin" },
+  "logos.save": { run: logos.save, access: "admin", maxBody: 3 * 1024 * 1024 },
 };
 
 export default async function handler(req, res) {
@@ -37,6 +40,7 @@ export default async function handler(req, res) {
     const body = await readJson(req);
     const entry = ACTIONS[body.action];
     if (!entry) throw new HttpError(404, "Unknown action.");
+    if ((body.__size || 0) > (entry.maxBody || DEFAULT_LIMIT)) throw new HttpError(413, "That's too large.");
     const session = readSession(req);
     if (entry.access === "admin" && !session) throw new HttpError(401, "Please sign in again.");
     const ctx = { ip: clientIp(req), now: Date.now(), session, setCookie: (c) => cookies.push(c) };
