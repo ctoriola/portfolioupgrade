@@ -7,7 +7,7 @@
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const small = () => window.innerWidth < 760;
   const body = $("desk-body"), appsEl = $("apps"), notesEl = $("notes");
-  let built = false, status = null, summary = {};
+  let built = false, status = null, summary = {}, lastUnread = null;
 
   // ---------- helpers ----------
   let toastTimer = 0;
@@ -691,10 +691,122 @@
     return w;
   }
 
-  function openMail() {
-    appWindow("mail", "Mailbox", "mail", soon("mail", 4, summary.unread ? summary.unread + " unread" : "Nothing here yet", "",
-      "The contact form goes on your About page. Messages land here, and you get an email alert; hitting Reply answers the sender."));
+  // ---------- the Mailbox app ----------
+  const FOLDERS = [["inbox", "Inbox"], ["starred", "Starred"], ["archived", "Archived"], ["spam", "Spam"]];
+  const inFolder = (m, f) => f === "inbox" ? !m.archived && !m.spam : f === "starred" ? m.starred && !m.spam : f === "archived" ? m.archived && !m.spam : m.spam;
+  function when(ms) {
+    const d = new Date(ms), now = new Date();
+    const opts = Math.abs(now - d) < 864e5 && d.getDate() === now.getDate() ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short" };
+    return new Intl.DateTimeFormat("en-GB", Object.assign({ timeZone: "Africa/Lagos" }, opts)).format(d);
   }
+  function replyLink(m) {
+    const quoted = m.message.split("\n").map(function (l) { return "> " + l; }).join("\n");
+    const sent = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" }).format(new Date(m.createdAt));
+    return "mailto:" + encodeURIComponent(m.email) + "?subject=" + encodeURIComponent("Re: your message about " + m.topicLabel.toLowerCase()) +
+      "&body=" + encodeURIComponent("Hi " + m.name.split(" ")[0] + ",\n\n\n\nCharles\n\nOn " + sent + ", you wrote:\n" + quoted);
+  }
+
+  async function openMail() {
+    const w = appWindow("mail", "Mailbox", "mail", '<div class="bs-soon"><p class="bs-loading">Opening the mailbox…</p></div>');
+    if (w._built) return w;
+    w._built = true;
+    const target = w.querySelector(".window-body");
+    let list = [], folder = "inbox", openId = null, search = "";
+    async function load() { list = (await B.rpc("mail.list")).messages; }
+    try { await load(); } catch (e) { target.innerHTML = '<div class="bs-soon"><p>' + esc(e.message) + "</p></div>"; return w; }
+
+    target.innerHTML =
+      '<div class="bs-mail">' +
+      '<div class="bs-mail-top"><div class="bs-tabs" role="tablist" aria-label="Folders"></div>' +
+      '<label class="bs-mail-search"><span class="sr-only">Search messages</span><input type="search" placeholder="Search" autocomplete="off"></label></div>' +
+      '<div class="bs-mail-main"><ul class="bs-mail-list" aria-label="Messages"></ul><div class="bs-mail-read" aria-live="polite"></div></div></div>';
+    const q = (sel) => target.querySelector(sel);
+    const ul = q(".bs-mail-list"), pane = q(".bs-mail-read");
+    q(".bs-mail-search input").addEventListener("input", function (e) { search = e.target.value.trim().toLowerCase(); drawList(); });
+
+    function visible() {
+      return list.filter(function (m) {
+        if (!inFolder(m, folder)) return false;
+        return !search || (m.name + " " + m.email + " " + m.message + " " + m.topicLabel).toLowerCase().indexOf(search) >= 0;
+      }).sort(function (a, b) { return (a.read - b.read) || (b.createdAt - a.createdAt); }); // unread first
+    }
+    function drawTabs() {
+      const box = q(".bs-tabs"); box.innerHTML = "";
+      FOLDERS.forEach(function (f) {
+        const unread = list.filter(function (m) { return inFolder(m, f[0]) && !m.read; }).length;
+        const b = el("button", "bs-tab" + (unread && f[0] !== "spam" ? " has-new" : ""));
+        b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(folder === f[0])); b.tabIndex = folder === f[0] ? 0 : -1;
+        b.appendChild(document.createTextNode(f[1] + (unread ? " " : ""))); if (unread) b.appendChild(el("span", "", String(unread)));
+        b.addEventListener("click", function () { folder = f[0]; openId = null; draw(); });
+        b.addEventListener("keydown", function (e) {
+          const i = FOLDERS.findIndex(function (x) { return x[0] === folder; }), d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (!d) return; e.preventDefault(); folder = FOLDERS[(i + d + 4) % 4][0]; openId = null; draw(); q('.bs-tab[aria-selected="true"]').focus();
+        });
+        box.appendChild(b);
+      });
+    }
+    function drawList() {
+      ul.innerHTML = "";
+      const rows = visible();
+      if (!rows.length) {
+        ul.appendChild(el("li", "bs-mail-empty", search ? "Nothing matches that." : folder === "inbox" ? (list.length ? "All caught up." : "No messages yet. They'll arrive here from the form on your About page.") : folder === "spam" ? "No spam. Messages full of links land here, with no email alert." : "Nothing here."));
+        return;
+      }
+      rows.forEach(function (m) {
+        const li = el("li"); const b = el("button", "bs-mail-row" + (m.read ? "" : " unread") + (m.id === openId ? " open" : "")); b.type = "button";
+        const top = el("span", "bs-mail-row-top"); top.appendChild(el("b", "", m.name)); if (m.starred) top.appendChild(el("i", "bs-star-on", "★")); top.appendChild(el("time", "", when(m.createdAt)));
+        b.appendChild(top);
+        const sub = el("span", "bs-mail-row-sub"); sub.appendChild(el("em", "", m.topicLabel)); sub.appendChild(document.createTextNode(" " + m.message.replace(/\s+/g, " ").slice(0, 90)));
+        b.appendChild(sub);
+        b.addEventListener("click", function () { openMessage(m.id); });
+        li.appendChild(b); ul.appendChild(li);
+      });
+    }
+    async function setFlags(m, flags, okText) {
+      Object.assign(m, flags); draw();
+      try { const r = await B.rpc("mail.flag", Object.assign({ id: m.id }, flags)); Object.assign(m, r.message); refreshSummary(); if (okText) toast(okText); }
+      catch (e) { fail(e); try { await load(); } catch (x) {} draw(); }
+    }
+    function drawPane() {
+      pane.innerHTML = "";
+      const m = list.find(function (x) { return x.id === openId; });
+      target.querySelector(".bs-mail").classList.toggle("reading", !!m);
+      if (!m) { pane.appendChild(el("p", "bs-mail-hint", list.length ? "Pick a message to read it." : "")); return; }
+      const back = el("button", "bs-link bs-mail-back", "← Back"); back.type = "button"; back.addEventListener("click", function () { openId = null; draw(); });
+      pane.appendChild(back);
+      const head = el("div", "bs-mail-head");
+      head.appendChild(el("h3", "", m.name));
+      const from = el("p", "bs-fine"); const a = el("a", "bs-link", m.email); a.href = "mailto:" + m.email; from.appendChild(a);
+      from.appendChild(document.createTextNode(" · " + m.topicLabel + " · " + new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" }).format(new Date(m.createdAt))));
+      head.appendChild(from); pane.appendChild(head);
+      if (m.spam) pane.appendChild(el("p", "bs-mail-spam", "Marked as spam: it had lots of links. No email alert was sent."));
+      pane.appendChild(el("div", "bs-mail-body", m.message));
+      const acts = el("div", "bs-mail-acts");
+      const reply = el("a", "bs-btn", "Reply"); reply.href = replyLink(m); acts.appendChild(reply);
+      const btn = function (text, run) { const b = el("button", "bs-link", text); b.type = "button"; b.addEventListener("click", run); acts.appendChild(b); };
+      btn(m.starred ? "Unstar" : "Star", function () { setFlags(m, { starred: !m.starred }); });
+      if (!m.spam) btn(m.archived ? "Back to Inbox" : "Archive", function () { setFlags(m, { archived: !m.archived }, m.archived ? "Back in the Inbox." : "Archived."); if (!m.archived) { openId = null; draw(); } });
+      btn(m.spam ? "Not spam" : "Spam", function () { setFlags(m, { spam: !m.spam }, m.spam ? "Moved to the Inbox." : "Moved to Spam."); openId = null; draw(); });
+      btn("Mark unread", function () { setFlags(m, { read: false }); openId = null; draw(); });
+      const del = el("button", "bs-link bs-danger", "Bin"); del.type = "button";
+      del.addEventListener("click", async function () {
+        try { await B.rpc("mail.remove", { id: m.id }); list = list.filter(function (x) { return x.id !== m.id; }); openId = null; draw(); refreshSummary(); B.sound("bin"); toast("In the Bin for 30 days."); } catch (e) { fail(e); }
+      });
+      acts.appendChild(del);
+      pane.appendChild(acts);
+    }
+    function openMessage(id) {
+      openId = id;
+      const m = list.find(function (x) { return x.id === id; });
+      if (m && !m.read) setFlags(m, { read: true }); else draw();
+      const first = pane.querySelector(".bs-mail-back"); if (first && small()) first.focus();
+    }
+    function draw() { drawTabs(); drawList(); drawPane(); }
+    w._reload = async function () { try { await load(); draw(); } catch (e) {} };
+    draw();
+    return w;
+  }
+
   function openPublish() {
     appWindow("publish", "Publish", "rocket", soon("rocket", 3, "Nothing waiting to go live", "",
       "Changes you make wait here in a tray. Press the rocket and they all go live in one go, and it watches the site until they show up."));
@@ -711,12 +823,26 @@
     const w = appWindow("bin", "Bin", "trash", '<div class="bs-soon"><p class="bs-loading">Looking in the bin…</p></div>');
     const target = w.querySelector(".window-body");
     async function draw() {
-      let list = [], logos = [], words = [];
+      let list = [], logos = [], words = [], mails = [];
       try {
-        const got = await Promise.all([B.rpc("notes.bin"), B.rpc("logos.get"), B.rpc("kind.bin")]);
-        list = got[0].notes; logos = got[1].bin; words = got[2].words;
+        const got = await Promise.all([B.rpc("notes.bin"), B.rpc("logos.get"), B.rpc("kind.bin"), B.rpc("mail.bin")]);
+        list = got[0].notes; logos = got[1].bin; words = got[2].words; mails = got[3].messages;
       } catch (e) { return fail(e); }
       target.innerHTML = "";
+      if (mails.length) {
+        target.appendChild(el("h3", "bs-bin-title", mails.length + (mails.length === 1 ? " message" : " messages") + " in the bin"));
+        const mu = el("ul", "bs-binlist");
+        mails.forEach(function (m) {
+          const li = el("li", "is-blue");
+          li.appendChild(el("p", "", m.name + ": " + m.message.replace(/\s+/g, " ").slice(0, 110) + (m.message.length > 110 ? "…" : "")));
+          const b = el("button", "bs-link", "Put back"); b.type = "button";
+          b.addEventListener("click", async function () {
+            try { await B.rpc("mail.restore", { id: m.id }); B.sound("pop"); draw(); refreshSummary(); const mw = document.querySelector('.window[data-id="mail"]'); if (mw && mw._reload) mw._reload(); toast("Back in the Mailbox."); } catch (e) { fail(e); }
+          });
+          li.appendChild(b); mu.appendChild(li);
+        });
+        target.appendChild(mu);
+      }
       if (words.length) {
         target.appendChild(el("h3", "bs-bin-title", words.length + (words.length === 1 ? " testimonial" : " testimonials") + " in the bin"));
         const ku = el("ul", "bs-binlist");
@@ -745,7 +871,7 @@
         target.appendChild(el("p", "bs-fine", "Taken-down logos wait here for 30 days. Putting one back takes you to the Logo wall to make it live."));
         if (!list.length) return;
       }
-      if (!list.length && words.length) return;
+      if (!list.length && (words.length || mails.length)) return;
       if (!list.length) {
         target.innerHTML = soon("trash", 4, "The bin is empty", "Binned notes wait here for 30 days, then go for good.", "Unpublished logos and hidden testimonials will rest here too.").replace(/<p class="bs-next">.*<\/p>/, "");
         PX.renderIcons(target); return;
@@ -813,6 +939,10 @@
   }
   async function refreshSummary() {
     try { summary = await B.rpc("desk.summary"); } catch (e) { return; }
+    document.title = (summary.unread ? "(" + summary.unread + ") " : "") + "Backstage — Charles Toriola";
+    const mw = document.querySelector('.window[data-id="mail"]');
+    if (mw && mw._reload && summary.unread !== lastUnread) mw._reload();
+    lastUnread = summary.unread;
     APPS.forEach(function (a) {
       if (!a.badge) return;
       const b = D.icons[a.id].querySelector(".bs-badge"), n = summary[a.badge] || 0;
@@ -972,6 +1102,8 @@
       rt = setTimeout(function () { tidy(); Object.keys(notes).forEach(function (id) { place(notes[id]); }); }, 120);
     });
     document.addEventListener("visibilitychange", function () { if (!document.hidden && !$("desk").hidden) refreshSummary(); });
+    // new messages and kind words show up while Backstage is open
+    setInterval(function () { if (!document.hidden && !$("desk").hidden) refreshSummary(); }, 60e3);
   }
   document.addEventListener("backstage:open", function () {
     if (!built) build();

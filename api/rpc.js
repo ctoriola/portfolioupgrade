@@ -10,6 +10,7 @@ import * as desk from "./_lib/actions/desk.js";
 import * as status from "./_lib/actions/status.js";
 import * as logos from "./_lib/actions/logos.js";
 import * as kind from "./_lib/actions/kind.js";
+import * as mail from "./_lib/actions/mail.js";
 
 // public: anyone may call; admin: needs a valid session
 const ACTIONS = {
@@ -42,6 +43,13 @@ const ACTIONS = {
   "kind.remove": { run: kind.remove, access: "admin" },
   "kind.restore": { run: kind.restore, access: "admin" },
   "kind.bin": { run: kind.bin, access: "admin" },
+  // the contact form on the About page, and the Mailbox
+  "mail.send": { run: mail.send, access: "public" },
+  "mail.list": { run: mail.list, access: "admin" },
+  "mail.flag": { run: mail.flag, access: "admin" },
+  "mail.remove": { run: mail.remove, access: "admin" },
+  "mail.restore": { run: mail.restore, access: "admin" },
+  "mail.bin": { run: mail.bin, access: "admin" },
 };
 
 export default async function handler(req, res) {

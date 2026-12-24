@@ -617,3 +617,90 @@ test("the testimonial slot escapes everything and keeps paragraphs", () => {
   assert.match(h, /<b>A happy client<\/b>/);
   assert.equal(render.renderTestimonials([]), "");
 });
+
+// ---------------------------------------------------------------- mailbox
+const msg = (extra = {}) => ({ name: "Ngozi Eze", email: "Ngozi@Example.com", topic: "rebrand", message: "We need a new identity for our bakery before March.", elapsed: 9000, ...extra });
+const { default: contact } = await import("../api/contact.js");
+async function post(form, { origin = ORIGIN, ip, method = "POST" } = {}) {
+  const req = Readable.from([Buffer.from(new URLSearchParams(form).toString())]);
+  req.method = method; req.headers = { origin, "content-type": "application/x-www-form-urlencoded", "x-forwarded-for": ip || "10.1.0." + (++ipCounter) };
+  req.socket = { remoteAddress: "127.0.0.1" };
+  const res = { statusCode: 0, headers: {}, body: "", setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(b) { this.body = b || ""; } };
+  await contact(req, res);
+  return res;
+}
+
+test("mailbox: a message is kept privately and Charles gets an alert he can reply to", async () => {
+  const r = await call("mail.send", msg());
+  assert.equal(r.status, 200, JSON.stringify(r.data)); assert.equal(r.data.firstName, "Ngozi");
+  const mail = outbox().at(-1);
+  assert.equal(mail.to, "owner@example.com"); assert.equal(mail.replyTo, "ngozi@example.com");
+  assert.equal(mail.subject, "Message from Ngozi Eze: Rebrand");
+  assert.match(mail.text, /new identity for our bakery/); assert.match(mail.text, /Reply to this email to answer Ngozi/);
+  const [stored] = await db().list("messages");
+  assert.ok(!JSON.stringify(stored).includes("10.0.0."), "no IP address is stored");
+  const c = { cookie: signedIn() };
+  assert.equal((await call("desk.summary", {}, c)).data.unread, 1);
+  const l = await call("mail.list", {}, c);
+  assert.equal(l.data.messages.length, 1); assert.equal(l.data.messages[0].topicLabel, "Rebrand"); assert.equal(l.data.messages[0].read, false);
+  const id = l.data.messages[0].id;
+  await call("mail.flag", { id, read: true, starred: true }, c);
+  assert.equal((await call("desk.summary", {}, c)).data.unread, 0);
+  await call("mail.flag", { id, read: false, archived: true }, c);
+  assert.equal((await call("desk.summary", {}, c)).data.unread, 0, "archived messages don't count as waiting");
+  const m = (await call("mail.list", {}, c)).data.messages[0];
+  assert.deepEqual([m.starred, m.archived, m.read], [true, true, false]);
+  await call("mail.remove", { id }, c);
+  assert.equal((await call("mail.list", {}, c)).data.messages.length, 0);
+  assert.equal((await call("mail.bin", {}, c)).data.messages.length, 1);
+  assert.equal((await call("desk.summary", {}, c)).data.bin, 1);
+  await call("mail.restore", { id }, c);
+  assert.equal((await call("mail.list", {}, c)).data.messages.length, 1);
+});
+
+test("mailbox: bots are quietly dropped, bad input is explained, and floods are limited", async () => {
+  const bad = async (extra, ip) => (await call("mail.send", msg(extra), { ip })).data.error;
+  assert.equal((await call("mail.send", msg({ website: "https://spam.example" }))).status, 200);
+  assert.equal((await db().list("messages")).length, 0, "the honeypot message was dropped");
+  assert.equal(outbox().length, 0);
+  assert.match(await bad({ elapsed: 500 }), /quick/);
+  assert.match(await bad({ email: "not-an-email" }), /email address/);
+  assert.match(await bad({ name: "" }), /Add your name/);
+  assert.match(await bad({ message: "hi" }), /a little more/);
+  assert.match(await bad({ message: "x".repeat(3001) }), /under 3000/);
+  // links: Spam folder, no alert, not counted
+  const r = await call("mail.send", msg({ email: "seo@example.com", message: "Rank higher! https://a.example https://b.example https://c.example" }));
+  assert.equal(r.status, 200);
+  assert.equal(outbox().length, 0, "no alert for spam");
+  const [s] = (await call("mail.list", {}, { cookie: signedIn() })).data.messages;
+  assert.equal(s.spam, true);
+  assert.equal((await call("desk.summary", {}, { cookie: signedIn() })).data.unread, 0);
+  // per email: 3 an hour
+  for (let i = 0; i < 3; i++) assert.equal((await call("mail.send", msg({ email: "same@example.com" }))).status, 200);
+  assert.match(await bad({ email: "same@example.com" }), /a few messages already/);
+  // per IP: 5 an hour
+  for (let i = 0; i < 5; i++) await call("mail.send", msg({ email: "p" + i + "@example.com" }), { ip: "10.9.9.9" });
+  assert.match(await bad({ email: "q@example.com" }, "10.9.9.9"), /a few messages already/);
+});
+
+test("mailbox: the form works without JavaScript too", async () => {
+  const ok = await post({ name: "Ngozi Eze", email: "ngozi@example.com", topic: "film", message: "Can you film our launch on 14 February?" });
+  assert.equal(ok.statusCode, 303); assert.equal(ok.headers.location, "/message-sent");
+  const [m] = await db().list("messages");
+  assert.equal(m.topic, "film"); assert.equal(m.spam, false); assert.equal(outbox().at(-1).subject, "Message from Ngozi Eze: Film or live");
+  // a problem: a short page, escaped, with a way back
+  const bad = await post({ name: "<script>x</script>", email: "nope", message: "Hello there friend" });
+  assert.equal(bad.statusCode, 400);
+  assert.match(bad.body, /Your message didn&#39;t send/); assert.ok(!bad.body.includes("<script>")); assert.match(bad.body, /Check your email address/); assert.match(bad.body, /href="\/about#message"/);
+  // posts from other sites are refused; the Netlify copy passes its posts on
+  assert.equal((await post({ name: "A", email: "a@example.com", message: "Hello there friend" }, { origin: "https://evil.example" })).statusCode, 403);
+  assert.equal((await post({ name: "B", email: "b@example.com", message: "Hello there friend" }, { origin: "https://charlestoriola.netlify.app" })).statusCode, 303);
+  // without JavaScript, any link means Spam (bots don't run scripts)
+  await post({ name: "C", email: "c@example.com", message: "Visit https://x.example for cheap followers" });
+  assert.equal((await db().list("messages")).find((x) => x.name === "C").spam, true);
+  assert.equal((await post({}, { method: "GET" })).headers.location, "/about#message");
+});
+
+test("mailbox admin actions need a session", async () => {
+  for (const a of ["mail.list", "mail.flag", "mail.remove", "mail.restore", "mail.bin"]) assert.equal((await call(a, { id: "x" })).status, 401, a);
+});

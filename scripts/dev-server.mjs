@@ -41,6 +41,7 @@ http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   if (url.pathname === "/api/rpc") return rpc(req, res);
   if (url.pathname === "/api/cron") return (await import("../api/cron.js")).default(req, res);
+  if (url.pathname === "/api/contact") return (await import("../api/contact.js")).default(req, res);
   if (url.pathname === "/__dev/outbox") { res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify(outbox())); }
   if (HIDDEN.test(url.pathname)) { res.statusCode = 404; return res.end("Not found"); }
   let file = path.join(ROOT, decodeURIComponent(url.pathname));

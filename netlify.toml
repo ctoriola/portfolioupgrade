@@ -29,6 +29,13 @@
   status = 404
   force = true
 
+# The About page's contact form posts here; 307 keeps it a POST on the way
+[[redirects]]
+  from = "/api/contact"
+  to = "https://www.charlestoriola.com/api/contact"
+  status = 307
+  force = true
+
 [[redirects]]
   from = "/api/*"
   to = "https://www.charlestoriola.com/api/:splat"
