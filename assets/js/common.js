@@ -818,6 +818,144 @@
     }, 60e3);
   }
 
+  // Holidays, by the date in Abuja: snow and a Christmas hat on 25 December,
+  // fireworks and 2027 glasses on 1 January. Add ?festive=christmas or
+  // ?festive=newyear to any page to preview. Reduced motion: no snow or
+  // fireworks, but the hat and glasses still show.
+  function festiveDay() {
+    const q = new URLSearchParams(location.search).get("festive");
+    if (q === "christmas" || q === "newyear") return q;
+    const d = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos", month: "2-digit", day: "2-digit" }).format(new Date());
+    return d === "12-25" ? "christmas" : d === "01-01" ? "newyear" : null;
+  }
+  function setupFestive() {
+    if (document.body.classList.contains("backstage-page")) return;
+    const day = festiveDay();
+    if (!day) return;
+    document.documentElement.classList.add("festive-" + day);
+    const fig = document.getElementById("figure");
+    if (fig) fig.insertAdjacentHTML("beforeend", day === "christmas" ? HAT : glasses());
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    sky(day);
+  }
+
+  // drawn in the photo's own pixels (482 × 786), so it stays on his head at any size
+  const HAT = '<svg class="festive-prop festive-hat" viewBox="0 0 482 786" aria-hidden="true" focusable="false">' +
+    '<g transform="translate(8 -20) rotate(-2 230 80)">' +
+    '<path d="M134 96C138 34 196-28 262-36c52-6 92 22 114 76l-6 10c-20-28-44-34-60-20l6 34Z" fill="#d7263d"/>' +
+    '<path d="M262-36c52-6 92 22 114 76l-6 10c-12-38-44-64-90-62 20 18 34 46 36 74l-6 2c-6-40-24-70-48-100Z" fill="#a51b2e"/>' +
+    '<path d="M150 80c10-40 44-82 92-100" fill="none" stroke="#ff5a6e" stroke-width="8" stroke-linecap="round" opacity=".55"/>' +
+    '<path d="M126 112Q222 70 324 62" fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round"/>' +
+    '<path d="M132 124Q224 86 326 78" fill="none" stroke="#dfe5f2" stroke-width="10" stroke-linecap="round" opacity=".8"/>' +
+    '<g fill="#fff"><circle cx="140" cy="100" r="9"/><circle cx="182" cy="84" r="9"/><circle cx="228" cy="72" r="9"/><circle cx="276" cy="64" r="9"/><circle cx="318" cy="58" r="9"/></g>' +
+    '<circle cx="374" cy="50" r="22" fill="#fff"/><circle cx="380" cy="56" r="13" fill="#dfe5f2" opacity=".7"/><circle cx="368" cy="43" r="8" fill="#fff"/>' +
+    '</g></svg>';
+
+  // party glasses: gold rims, dark lenses, "2027" in pixel digits on top
+  function glasses() {
+    const DIG = { "2": ["01110", "10001", "00001", "00110", "01000", "10000", "11111"], "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"], "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"] };
+    let px = "";
+    "2027".split("").forEach(function (ch, i) {
+      DIG[ch].forEach(function (row, y) {
+        for (let x = 0; x < 5; x++) if (row[x] === "1") px += '<rect x="' + (i * 6 + x) * 4.6 + '" y="' + y * 4.6 + '" width="4.7" height="4.7"/>';
+      });
+    });
+    return '<svg class="festive-prop festive-glasses" viewBox="0 0 482 786" aria-hidden="true" focusable="false">' +
+      '<g transform="translate(2 5) rotate(-5 180 150)">' +
+      '<path d="M214 146L270 128" stroke="#e8b931" stroke-width="5" stroke-linecap="round"/>' +
+      '<g transform="translate(124 92) scale(1.08)" fill="#f4c542" stroke="#5c3f00" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round">' + px + '</g>' +
+      '<ellipse cx="192" cy="151" rx="26" ry="20" fill="#14121c" stroke="#f4c542" stroke-width="6"/>' +
+      '<ellipse cx="151" cy="156" rx="11" ry="18" fill="#14121c" stroke="#f4c542" stroke-width="5.5"/>' +
+      '<path d="M162 151q4-4 7 0" fill="none" stroke="#f4c542" stroke-width="5" stroke-linecap="round"/>' +
+      '<path d="M178 141l10-6M200 160l8-6" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/>' +
+      '<path d="M148 147l4-4" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".6"/>' +
+      '</g></svg>';
+  }
+
+  // one canvas over the page: falling snow, or fireworks
+  function sky(day) {
+    const c = document.createElement("canvas");
+    c.className = "festive-sky"; c.setAttribute("aria-hidden", "true");
+    document.body.appendChild(c);
+    const g = c.getContext("2d");
+    let W = 0, H = 0, R = 1;
+    const size = function () {
+      R = Math.min(window.devicePixelRatio || 1, 1.5);
+      W = window.innerWidth; H = window.innerHeight;
+      c.width = Math.round(W * R); c.height = Math.round(H * R);
+      g.setTransform(R, 0, 0, R, 0, 0);
+    };
+    size(); window.addEventListener("resize", size);
+    const night = function () { return document.documentElement.classList.contains("night"); };
+    let step;
+    if (day === "christmas") {
+      const n = Math.round(Math.min(150, Math.max(40, W * H / 9000)));
+      const flakes = [];
+      const make = function (top) { return { x: Math.random() * W, y: top ? -10 : Math.random() * H, r: 1.3 + Math.random() * 2.7, v: 0.35 + Math.random() * 0.9, a: Math.random() * 6.28, w: 0.004 + Math.random() * 0.012 }; };
+      for (let i = 0; i < n; i++) flakes.push(make(false));
+      step = function (dt) {
+        g.clearRect(0, 0, W, H);
+        const dark = night();
+        g.fillStyle = dark ? "rgba(255,255,255,.85)" : "#fff";
+        g.strokeStyle = dark ? "rgba(255,255,255,0)" : "rgba(80,100,150,.45)";
+        g.lineWidth = 0.8;
+        flakes.forEach(function (f, i) {
+          f.a += f.w * dt; f.y += f.v * f.r * 0.5 * dt; f.x += Math.sin(f.a) * 0.35 * dt;
+          if (f.y > H + 6) flakes[i] = make(true);
+          g.beginPath(); g.arc(f.x, f.y, f.r, 0, 6.283); g.fill(); if (!dark) g.stroke();
+        });
+      };
+    } else {
+      const COLS = ["#f4c542", "#2f5bff", "#ff5a8a", "#4fd1a5", "#ffffff", "#ff8a3d", "#a78bfa"];
+      const rockets = [], sparks = [];
+      let next = 300;
+      const launch = function () {
+        rockets.push({ x: W * (0.12 + Math.random() * 0.76), y: H + 4, vy: -(H * 0.011 + Math.random() * H * 0.004), top: H * (0.12 + Math.random() * 0.3), col: COLS[Math.floor(Math.random() * COLS.length)] });
+      };
+      const burst = function (r) {
+        const k = 80 + Math.floor(Math.random() * 40), two = Math.random() < 0.35 ? COLS[Math.floor(Math.random() * COLS.length)] : r.col;
+        for (let i = 0; i < k; i++) {
+          const ang = (i / k) * 6.283 + Math.random() * 0.2, sp = 2.6 + Math.random() * 3.6;
+          sparks.push({ x: r.x, y: r.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: 1, fade: 0.010 + Math.random() * 0.008, col: i % 2 ? two : r.col });
+        }
+      };
+      for (let i = 0; i < 3; i++) setTimeout(launch, 200 + i * 380);   // an opening volley
+      step = function (dt) {
+        const dark = night();
+        g.globalCompositeOperation = "source-over";
+        g.clearRect(0, 0, W, H);
+        if (dark) g.globalCompositeOperation = "lighter";
+        next -= dt * 16.7;
+        if (next <= 0) { launch(); if (Math.random() < 0.4) launch(); next = 700 + Math.random() * 1200; }
+        for (let i = rockets.length - 1; i >= 0; i--) {
+          const r = rockets[i];
+          r.y += r.vy * dt; r.vy *= 0.985;
+          g.fillStyle = r.col; g.fillRect(r.x - 1.5, r.y, 3, 10);
+          if (r.y <= r.top || r.vy > -1.2) { burst(r); rockets.splice(i, 1); }
+        }
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const p = sparks[i];
+          p.vx *= 0.975; p.vy = p.vy * 0.975 + 0.045 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= p.fade * dt;
+          if (p.life <= 0) { sparks.splice(i, 1); continue; }
+          g.globalAlpha = Math.max(0, p.life);
+          g.strokeStyle = p.col; g.lineWidth = p.life > 0.5 ? 3 : 2; g.lineCap = "round";
+          g.beginPath(); g.moveTo(p.x - p.vx * 3, p.y - p.vy * 3); g.lineTo(p.x, p.y); g.stroke();   // a short streak
+        }
+        g.globalAlpha = 1;
+      };
+    }
+    let last = 0, raf = 0;
+    const loop = function (t) {
+      const dt = last ? Math.min(3, (t - last) / 16.7) : 1;
+      last = t; step(dt); raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) { cancelAnimationFrame(raf); last = 0; }
+      else raf = requestAnimationFrame(loop);
+    });
+  }
+
   function setupClock() {
     const els = document.querySelectorAll("[data-abuja-time]");
     if (!els.length) return;
@@ -1047,6 +1185,7 @@
     setupCursors();
     setupClock();
     setupNight();
+    setupFestive();
     setupVisits();
     setupPresence();
   });

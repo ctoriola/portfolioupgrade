@@ -1499,3 +1499,24 @@ test("weekly email: Mondays only, once a week, the week before in Abuja time; Ba
   // the daily job runs it
   assert.match(fs.readFileSync("api/cron.js", "utf8"), /await weeklyEmail\(Date\.now\(\)\)/);
 });
+
+test("holidays: snow and a hat on 25 December, fireworks and 2027 glasses on 1 January (Abuja), with a preview switch", () => {
+  const js = fs.readFileSync("assets/js/common.js", "utf8");
+  const src = js.slice(js.indexOf("  function festiveDay()"), js.indexOf("  function setupFestive()"));
+  const at = (iso, search = "") => new Function("location", "URLSearchParams", src + "; return festiveDay();")({ search }, URLSearchParams);
+  const RealDate = Date;
+  const on = (iso, search) => { globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [iso])); } }; try { return at(iso, search); } finally { globalThis.Date = RealDate; } };
+  assert.equal(on("2026-12-25T10:00:00Z"), "christmas");
+  assert.equal(on("2026-12-24T23:30:00Z"), "christmas", "already the 25th in Abuja");
+  assert.equal(on("2026-12-25T23:30:00Z"), null, "the 26th in Abuja");
+  assert.equal(on("2027-01-01T12:00:00Z"), "newyear");
+  assert.equal(on("2026-12-31T23:10:00Z"), "newyear", "midnight in Abuja comes an hour before UTC");
+  assert.equal(on("2026-12-24T10:00:00Z"), null);
+  assert.equal(on("2026-12-24T10:00:00Z", "?festive=newyear"), "newyear", "preview");
+  assert.equal(on("2026-12-24T10:00:00Z", "?festive=<x>"), null, "only the two names");
+  const setup = js.slice(js.indexOf("  function setupFestive()"), js.indexOf("  const HAT ="));
+  assert.match(setup, /backstage-page/, "not in Backstage");
+  assert.match(setup, /prefers-reduced-motion: reduce\)"\)\.matches\) return;\s*sky\(day\)/, "no snow or fireworks with reduced motion; the hat and glasses still show");
+  assert.match(js, /setupNight\(\);\n\s*setupFestive\(\);/);
+  assert.match(fs.readFileSync("assets/css/style.css", "utf8"), /\.festive-sky \{[^}]*pointer-events: none;/, "never in the way of a click");
+});

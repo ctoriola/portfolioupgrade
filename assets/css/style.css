@@ -1486,3 +1486,11 @@ html.night .clients-row li:hover img { filter: invert(1) hue-rotate(180deg); opa
 /* night: icons on the light buttons mirror their day colours */
 html.night .btn-touch [data-px] rect[fill="#fff"] { fill: #131418; }
 html.night .btn-touch [data-px] rect[fill="#111"] { fill: #ececec; }
+
+/* ==========================================================
+   Holidays (setupFestive in common.js): snow on 25 December, fireworks on
+   1 January, a hat or 2027 glasses on Charles's photo
+   ========================================================== */
+.festive-sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 80; pointer-events: none; }
+.festive-prop { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; overflow: visible; }
+html.night .festive-prop { filter: brightness(.85) saturate(.85); }
