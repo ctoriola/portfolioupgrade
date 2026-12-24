@@ -2,7 +2,9 @@
 // Every action runs here so the site stays far under Vercel's function limit.
 import { config, HttpError } from "./_lib/config.js";
 import { readJson, send, clientIp, originOf, DEFAULT_LIMIT } from "./_lib/http.js";
-import { readSession } from "./_lib/session.js";
+import { readSession, clearCookie } from "./_lib/session.js";
+import { revoked } from "./_lib/security.js";
+import * as security from "./_lib/actions/security.js";
 import * as auth from "./_lib/actions/auth.js";
 import { health } from "./_lib/actions/health.js";
 import * as notes from "./_lib/actions/notes.js";
@@ -64,6 +66,8 @@ const ACTIONS = {
   "visit.beat": { run: visits.beat, access: "public", maxBody: 1024 },
   "visits.stats": { run: visits.stats, access: "admin" },
   "visits.live": { run: visits.live, access: "admin" },
+  "security.get": { run: security.get, access: "admin" },
+  "security.signOutOthers": { run: security.signOutOthers, access: "admin" },
 };
 
 export default async function handler(req, res) {
@@ -77,7 +81,9 @@ export default async function handler(req, res) {
     const entry = ACTIONS[body.action];
     if (!entry) throw new HttpError(404, "Unknown action.");
     if ((body.__size || 0) > (entry.maxBody || DEFAULT_LIMIT)) throw new HttpError(413, "That's too large.");
-    const session = readSession(req);
+    let session = readSession(req);
+    // a session ended by "Sign out other devices" (checked only when there is one)
+    if (session && await revoked(session, Date.now())) { session = null; cookies.push(clearCookie()); }
     if (entry.access === "admin" && !session) throw new HttpError(401, "Please sign in again.");
     const ctx = { ip: clientIp(req), origin, now: Date.now(), session, headers: req.headers || {}, setCookie: (c) => cookies.push(c) };
     const result = await entry.run(body.payload || {}, ctx);

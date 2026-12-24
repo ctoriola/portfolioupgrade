@@ -614,3 +614,15 @@ a.bs-step-extra, .bs-steps .bs-link { color: #8fa6ff; }
   .bs-code { gap: 5px; }
   .bs-code input { width: 36px; height: 48px; font-size: 19px; }
 }
+
+/* the padlock: sign-ins */
+.backstage-page .window[data-id="security"] { width: min(560px, calc(100vw - 32px)); }
+.bs-sec h4 { margin: 0 0 10px; font-size: 12px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--bs-muted); }
+.bs-sec-list { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 6px; }
+.bs-sec-list li { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 10px; background: #212121; }
+.bs-sec-list li.is-this { box-shadow: inset 3px 0 0 #5f7dff; }
+.bs-sec-list li.bs-fine { display: block; background: none; padding: 0; margin: 0; }
+.bs-sec-list time { font-family: var(--f-mono); font-size: 12px; color: var(--bs-muted); white-space: nowrap; }
+.bs-sec-out { display: grid; gap: 4px; justify-items: start; margin-bottom: 22px; }
+.bs-sec-out .bs-fine { margin: 6px 0 0; }
+.bs-sec-facts { margin: 0; padding: 16px 0 0 18px; border-top: 1px solid #2a2a2a; display: grid; gap: 6px; font-size: 13px; color: var(--bs-muted); }

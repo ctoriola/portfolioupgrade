@@ -49,6 +49,13 @@ Backstage (private admin at `/backstage`)
 - `firestore.rules`: denies all direct access; only the server touches the private data
 - Settings live in Vercel's environment variables (names in `.env.example`, never values in the repo)
 
+Security
+
+- Every page sends a Content Security Policy and the usual protective headers (`vercel.json`, mirrored in `netlify.toml`). Public pages run no inline scripts except one line on the home page, allowed by its hash; a test fails if an inline script appears without one. Backstage and the kind-words form have a stricter policy still
+- Sign-in: codes go only to `ADMIN_EMAIL`, expire in 10 minutes and allow 5 tries; at most 5 codes an hour and 12 a day; 5 wrong codes in a day send an alert email, 15 lock sign-in until midnight (Abuja time). Every sign-in is recorded and emailed. The padlock in Backstage lists recent sign-ins and can sign out every other device (`api/_lib/security.js`)
+- The health check (`health` action) also asks Firestore, without credentials, whether it refuses outsiders (`rules`)
+- Working files (`tests/`, `scripts/`, `README.md` and others) aren't served (`.vercelignore`, `netlify.toml`); `/.well-known/security.txt` says where to report a problem
+
 Run Backstage locally with a stand-in database, emails printed to the console:
 
 ```bash
