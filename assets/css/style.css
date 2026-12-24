@@ -1392,3 +1392,21 @@ html.night .clients-row li:hover img { filter: invert(1) hue-rotate(180deg); opa
 @media (max-width: 600px) { .nf { gap: 26px; padding-top: 40px; } .nf-stage { height: 320px; } .nf h1 { font-size: 28px; } }
 .nf-stage canvas { transition: opacity .3s; }
 .nf:not(.playing) .nf-stage canvas { opacity: .5; cursor: default; }
+
+/* ---------- home: doodle of the week ---------- */
+.doodle-week { max-width: 860px; margin: 110px auto 0; padding: 0 24px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 330px); gap: 56px; align-items: center; }
+.doodle-week[hidden] { display: none; }
+.dw-kicker { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+.doodle-week h2 { margin: 0 0 12px; font-family: var(--f-serif); font-weight: 400; font-size: 30px; line-height: 1.15; letter-spacing: -.01em; }
+.doodle-week .dim { margin: 0; font-size: 15px; line-height: 1.55; max-width: 40ch; }
+.dw-links { display: flex; gap: 22px; flex-wrap: wrap; margin: 18px 0 0; font-size: 14.5px; }
+.doodle-week .gb-card { padding: 14px 14px 14px; border-radius: 14px; transform: rotate(2.2deg); box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 24px 50px -30px rgba(0,0,0,.45); position: relative; transition: transform .35s var(--ease); }
+.doodle-week .gb-card:hover { transform: rotate(0deg) scale(1.02); }
+.doodle-week .gb-card::before { /* a strip of tape */
+  content: ""; position: absolute; left: 50%; top: -11px; width: 74px; height: 22px; transform: translateX(-50%) rotate(-3deg);
+  background: rgba(255, 216, 77, .55); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+@media (max-width: 760px) {
+  .doodle-week { grid-template-columns: 1fr; gap: 34px; margin-top: 80px; }
+  .doodle-week .gb-card { max-width: 320px; margin: 0 auto; width: 100%; }
+  .doodle-week h2 { font-size: 26px; }
+}

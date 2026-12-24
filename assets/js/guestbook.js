@@ -75,6 +75,13 @@
   }
   window.CTGuestbook = { wall: wall };
 
+  // the home page's doodle of the week: shown for a week after it went up
+  const week = document.querySelector(".doodle-week");
+  if (week) {
+    if (Date.now() < Number(week.getAttribute("data-until") || 0)) { week.hidden = false; wall(week); }
+    else week.remove();
+  }
+
   const box = document.querySelector(".guestbook");
   if (!box) return;
 
