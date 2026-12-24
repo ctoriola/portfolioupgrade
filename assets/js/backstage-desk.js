@@ -1328,7 +1328,7 @@
     try { await load(); } catch (e) { target.innerHTML = '<div class="bs-soon"><p>' + esc(e.message) + "</p></div>"; w._built = false; return w; }
     if (!list.some(function (g) { return g.status === "pending"; }) && list.some(function (g) { return g.status === "live"; })) tab = "live";
     target.innerHTML = '<div class="bs-gb"><div class="bs-kind-top"><div class="bs-tabs" role="tablist" aria-label="Guestbook"></div></div>' + STEPS +
-      '<div class="bs-gb-grid"></div><p class="bs-fine">Signed on the About page. Nothing shows until you put it up; then it\'s in the Guestbook folder on the art page (the newest 18).</p></div>';
+      '<div class="bs-gb-grid"></div><p class="bs-fine">Signed on the About pad, or drawn on any page with the pen and sent. Nothing shows until you put it up; then it\'s in the Guestbook folder on the art page (the newest 18).</p></div>';
     const q = function (sel) { return target.querySelector(sel); };
     async function act(action, g, okText) {
       if (busy) return; busy = true; draw();
@@ -1369,7 +1369,7 @@
         card.appendChild(doodle(g.strokes));
         const meta = el("p", "bs-gb-meta");
         meta.appendChild(el("b", "", g.name || "No name"));
-        meta.appendChild(document.createTextNode((g.where ? " · " + g.where : "") + " · " + vzWhen(g.createdAt)));
+        meta.appendChild(document.createTextNode((g.where ? " · " + g.where : "") + (g.on ? " · drawn on " + g.on : " · on the pad") + " · " + vzWhen(g.createdAt)));
         card.appendChild(meta);
         const acts = el("div", "bs-gb-acts");
         const btn = function (label, cls, fn) { const b = el("button", cls, label); b.type = "button"; b.disabled = busy; b.addEventListener("click", fn); acts.appendChild(b); };
