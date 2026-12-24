@@ -26,14 +26,16 @@ function memoryDriver() {
     async set(c, id, data) { col(c).set(id, clone(data)); },
     async merge(c, id, data) { col(c).set(id, { ...(col(c).get(id) || {}), ...clone(data) }); },
     async del(c, id) { col(c).delete(id); },
-    async list(c, { orderBy, desc = false, limit = 200 } = {}) {
+    async list(c, { orderBy, desc = false, limit = 200, where } = {}) {
       let rows = [...col(c).entries()].map(([id, v]) => ({ id, ...clone(v) }));
+      if (where) { const [f, op, v] = where; rows = rows.filter((r) => ({ "==": r[f] === v, ">=": r[f] >= v, ">": r[f] > v, "<": r[f] < v, "<=": r[f] <= v })[op]); }
       if (orderBy) rows.sort((a, b) => (a[orderBy] > b[orderBy] ? 1 : a[orderBy] < b[orderBy] ? -1 : 0) * (desc ? -1 : 1));
       return rows.slice(0, limit);
     },
     // Atomically run fn(current) and store its result; returns what fn returns as {value}
     async update(c, id, fn) {
       const next = fn(clone(col(c).get(id)));
+      if (next.data === undefined) return next.value; // nothing to write
       if (next.data === null) col(c).delete(id); else col(c).set(id, clone(next.data));
       return next.value;
     },
@@ -50,6 +52,7 @@ function memoryDriver() {
 
 // ---------------------------------------------------------------- Firestore over REST
 // Values: JS <-> Firestore's typed JSON
+const OPS = { "==": "EQUAL", ">=": "GREATER_THAN_OR_EQUAL", ">": "GREATER_THAN", "<": "LESS_THAN", "<=": "LESS_THAN_OR_EQUAL" };
 export function toValue(v) {
   if (v === null || v === undefined) return { nullValue: null };
   if (typeof v === "boolean") return { booleanValue: v };
@@ -131,8 +134,9 @@ function firestoreDriver() {
       await call(base() + "/" + c + "/" + encodeURIComponent(id) + "?" + mask, { method: "PATCH", body: JSON.stringify({ fields: toFields(data) }) });
     },
     async del(c, id) { await call(base() + "/" + c + "/" + encodeURIComponent(id), { method: "DELETE" }, { allow404: true }); },
-    async list(c, { orderBy, desc = false, limit = 200 } = {}) {
+    async list(c, { orderBy, desc = false, limit = 200, where } = {}) {
       const q = { from: [{ collectionId: c }], limit };
+      if (where) q.where = { fieldFilter: { field: { fieldPath: where[0] }, op: OPS[where[1]], value: toValue(where[2]) } };
       if (orderBy) q.orderBy = [{ field: { fieldPath: orderBy }, direction: desc ? "DESCENDING" : "ASCENDING" }];
       const rows = await call(base() + ":runQuery", { method: "POST", body: JSON.stringify({ structuredQuery: q }) });
       return rows.filter((r) => r.document).map((r) => ({ id: decodeURIComponent(r.document.name.split("/").pop()), ...fromFields(r.document.fields) }));
@@ -143,6 +147,7 @@ function firestoreDriver() {
       for (let attempt = 0; attempt < 12; attempt++) {
         const doc = await getDoc(c, id);
         const next = fn(doc ? fromFields(doc.fields) : null);
+        if (next.data === undefined) return next.value; // nothing to write
         const pre = doc ? { updateTime: doc.updateTime } : { exists: false };
         const write = next.data === null
           ? (doc ? { delete: name(c, id), currentDocument: pre } : null)

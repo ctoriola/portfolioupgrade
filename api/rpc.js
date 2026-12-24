@@ -12,6 +12,7 @@ import * as logos from "./_lib/actions/logos.js";
 import * as kind from "./_lib/actions/kind.js";
 import * as launchpad from "./_lib/actions/launchpad.js";
 import * as mail from "./_lib/actions/mail.js";
+import * as visits from "./_lib/actions/visits.js";
 
 // public: anyone may call; admin: needs a valid session
 const ACTIONS = {
@@ -58,6 +59,11 @@ const ACTIONS = {
   "mail.remove": { run: mail.remove, access: "admin" },
   "mail.restore": { run: mail.restore, access: "admin" },
   "mail.bin": { run: mail.bin, access: "admin" },
+  // visitor counting: every public page reports a visit and a heartbeat while it's open
+  "visit.hit": { run: visits.hit, access: "public", maxBody: 4 * 1024 },
+  "visit.beat": { run: visits.beat, access: "public", maxBody: 1024 },
+  "visits.stats": { run: visits.stats, access: "admin" },
+  "visits.live": { run: visits.live, access: "admin" },
 };
 
 export default async function handler(req, res) {
@@ -73,7 +79,7 @@ export default async function handler(req, res) {
     if ((body.__size || 0) > (entry.maxBody || DEFAULT_LIMIT)) throw new HttpError(413, "That's too large.");
     const session = readSession(req);
     if (entry.access === "admin" && !session) throw new HttpError(401, "Please sign in again.");
-    const ctx = { ip: clientIp(req), origin, now: Date.now(), session, setCookie: (c) => cookies.push(c) };
+    const ctx = { ip: clientIp(req), origin, now: Date.now(), session, headers: req.headers || {}, setCookie: (c) => cookies.push(c) };
     const result = await entry.run(body.payload || {}, ctx);
     send(res, 200, result, cookies.length ? { "Set-Cookie": cookies } : {});
   } catch (err) {

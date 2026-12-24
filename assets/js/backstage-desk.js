@@ -1084,9 +1084,176 @@
     return w;
   }
 
+  // ---------- Visitors: who's on the site, from where, on what, for how long ----------
+  const RANGES = [["today", "Today"], ["7d", "7 days"], ["30d", "30 days"]];
+  const lagos = (opts) => new Intl.DateTimeFormat("en-GB", Object.assign({ timeZone: "Africa/Lagos" }, opts));
+  const hhmm = lagos({ hour: "2-digit", minute: "2-digit" }), dayShort = lagos({ weekday: "short", day: "numeric", month: "short" });
+  let regionNames = null;
+  try { regionNames = new Intl.DisplayNames(["en"], { type: "region" }); } catch (e) { /* old browser */ }
+  const countryName = (c) => { if (!c || c === "Unknown") return "Somewhere"; try { return (regionNames && regionNames.of(c)) || c; } catch (e) { return c; } };
+  function fmtDur(sec) {
+    sec = Math.max(0, Math.round(sec || 0));
+    if (sec < 60) return sec + "s";
+    if (sec < 3600) return Math.floor(sec / 60) + "m " + String(sec % 60).padStart(2, "0") + "s";
+    return Math.floor(sec / 3600) + "h " + Math.floor((sec % 3600) / 60) + "m";
+  }
+  const vzPlace = (v) => v.city ? v.city + ", " + countryName(v.country) : countryName(v.country);
+  const deviceLine = (v) => v.model + " · " + v.browser + (v.os && v.os !== "Other" && !/iPhone|iPad|Mac|Windows|Chromebook|Linux/.test(v.model) ? " on " + v.os : "");
+  const vzWhen = (t) => (dayShort.format(new Date(t)) === dayShort.format(new Date()) ? "" : dayShort.format(new Date(t)) + ", ") + hhmm.format(new Date(t));
+
+  function openVisitors() {
+    const w = appWindow("visitors", "Visitors", "eye", '<div class="bs-soon"><p class="bs-loading">Looking around…</p></div>');
+    if (w._built) return w;
+    w._built = true;
+    const target = w.querySelector(".window-body");
+    let range = B.store.get("bs-vz-range") || "today", data = null, liveRows = [], tick = 0, pollLive = 0, pollAll = 0;
+    target.innerHTML =
+      '<div class="bs-vz">' +
+      '<div class="bs-vz-top"><p class="bs-vz-live" aria-live="polite"><b class="bs-vz-dot"></b><span class="bs-vz-n">0</span><span class="bs-vz-nl">on the site right now</span></p>' +
+        '<div class="bs-vz-range" role="tablist" aria-label="Time range"></div></div>' +
+      '<ul class="bs-vz-now" aria-label="On the site right now"></ul>' +
+      '<div class="bs-vz-tiles"></div>' +
+      '<div class="bs-vz-chart"><div class="bs-vz-bars" role="list"></div><div class="bs-vz-axis"></div><p class="bs-vz-read bs-fine"></p></div>' +
+      '<div class="bs-vz-lists"></div>' +
+      '<div class="bs-vz-recent"><h4>Visits</h4><ul></ul></div>' +
+      '<p class="bs-fine bs-vz-foot"><span>No cookies, and IP addresses are never stored: each visitor gets an anonymous ID that changes every day. Visits are forgotten after 90 days.</span> <span class="bs-vz-me"></span></p>' +
+      "</div>";
+    const q = (sel) => target.querySelector(sel);
+    RANGES.forEach(function (r) {
+      const b = el("button", "", r[1]); b.type = "button"; b.setAttribute("role", "tab"); b.dataset.r = r[0];
+      b.addEventListener("click", function () { range = r[0]; B.store.set("bs-vz-range", range); load(false); });
+      q(".bs-vz-range").appendChild(b);
+    });
+
+    // this device: counted or not
+    function drawMe() {
+      const box = q(".bs-vz-me"); box.innerHTML = "";
+      let off = true; try { off = localStorage.getItem("ct-me") === "1"; } catch (e) { /* blocked */ }
+      box.appendChild(document.createTextNode(off ? "Your visits on this device aren't counted. " : "Your visits on this device are counted. "));
+      const b = el("button", "bs-link", off ? "Count them" : "Stop counting them"); b.type = "button";
+      b.addEventListener("click", function () { try { localStorage.setItem("ct-me", off ? "0" : "1"); } catch (e) { /* blocked */ } drawMe(); });
+      box.appendChild(b);
+    }
+    drawMe();
+
+    function drawLive() {
+      const n = liveRows.length;
+      q(".bs-vz-n").textContent = n;
+      q(".bs-vz-nl").textContent = n === 1 ? "person on the site right now" : "people on the site right now";
+      q(".bs-vz-live").classList.toggle("on", n > 0);
+      const ul = q(".bs-vz-now"); ul.innerHTML = ""; ul.hidden = !n;
+      liveRows.forEach(function (v) {
+        const li = el("li");
+        li.appendChild(el("b", "bs-vz-dot"));
+        const who = el("span", "bs-vz-who"); who.appendChild(el("strong", "", vzPlace(v))); who.appendChild(el("span", "bs-fine", deviceLine(v) + (v.src !== "Direct" ? " · via " + v.src : "")));
+        li.appendChild(who);
+        const on = el("span", "bs-vz-on"); on.appendChild(el("span", "bs-fine", "reading")); on.appendChild(el("code", "", v.page)); li.appendChild(on);
+        const t = el("time", "bs-vz-for"); t.dataset.start = v.start; li.appendChild(t);
+        ul.appendChild(li);
+      });
+      tickLive();
+    }
+    function tickLive() { target.querySelectorAll(".bs-vz-for").forEach(function (t) { t.textContent = fmtDur((Date.now() - +t.dataset.start) / 1000); }); }
+
+    function tiles(t) {
+      const box = q(".bs-vz-tiles"); box.innerHTML = "";
+      [["Visitors", String(t.visitors), range === "today" ? "different people today" : "different people each day, added up"],
+        ["Page views", String(t.views), t.pagesPer + " pages a visit"],
+        ["Time on site", fmtDur(t.avg), "average visit, while the page was in view"],
+        ["Left after one page", t.bounce + "%", t.visits + (t.visits === 1 ? " visit" : " visits")]].forEach(function (x) {
+        const d = el("div", "bs-vz-tile"); d.appendChild(el("p", "bs-lp-label", x[0])); d.appendChild(el("b", "", x[1])); d.appendChild(el("p", "bs-fine", x[2])); box.appendChild(d);
+      });
+    }
+    function chart(series) {
+      const bars = q(".bs-vz-bars"), axis = q(".bs-vz-axis"), read = q(".bs-vz-read");
+      bars.innerHTML = ""; axis.innerHTML = "";
+      bars.classList.toggle("is-hours", range === "today");
+      const max = Math.max.apply(null, [1].concat(series.map(function (x) { return x.visits; })));
+      const nowKey = range === "today" ? +lagos({ hour: "2-digit", hourCycle: "h23" }).format(new Date()) : series.length ? series[series.length - 1].key : null;
+      const say = function (x) {
+        const label = range === "today" ? x.label + " to " + String((x.key + 1) % 24).padStart(2, "0") + ":00" : dayShort.format(new Date(x.key + "T12:00:00Z"));
+        return label + ": " + x.visits + (x.visits === 1 ? " visit" : " visits") + (x.views != null ? ", " + x.views + " page views" : "");
+      };
+      const idle = range === "today" ? "Visits by the hour they started, Lagos time. Point at a bar for its numbers." : "Visits each day. Point at a bar for its numbers.";
+      read.textContent = idle;
+      series.forEach(function (x, i) {
+        const b = el("button", "bs-vz-bar" + (x.key === nowKey ? " is-now" : "") + (range === "today" && x.key > nowKey ? " is-later" : "")); b.type = "button";
+        b.setAttribute("role", "listitem"); b.setAttribute("aria-label", say(x));
+        const fill = el("i"); fill.style.height = (x.visits ? Math.max(4, (x.visits / max) * 100) : 0) + "%"; b.appendChild(fill);
+        b.addEventListener("pointerenter", function () { read.textContent = say(x); });
+        b.addEventListener("focus", function () { read.textContent = say(x); });
+        b.addEventListener("pointerleave", function () { read.textContent = idle; });
+        b.addEventListener("blur", function () { read.textContent = idle; });
+        bars.appendChild(b);
+        const every = range === "today" ? 6 : range === "7d" ? 1 : 5;
+        const lab = el("span", "", (i % every === 0 || i === series.length - 1) ? (range === "today" ? x.label : range === "7d" ? lagos({ weekday: "short" }).format(new Date(x.key + "T12:00:00Z")) : dayShort.format(new Date(x.key + "T12:00:00Z")).replace(/^\w+ /, "")) : "");
+        axis.appendChild(lab);
+      });
+    }
+    function lists(d) {
+      const box = q(".bs-vz-lists"); box.innerHTML = "";
+      [["Pages", d.pages, function (n) { return n; }, true], ["Where they came from", d.sources, function (n) { return n; }],
+        ["Countries", d.countries, countryName], ["Cities", d.cities, function (n) { const p = n.split(", "); return p[1] ? p[0] + ", " + countryName(p[1]) : n; }],
+        ["Devices", d.devices, function (n) { return n; }], ["Browsers", d.browsers, function (n) { return n; }]].forEach(function (L) {
+        const sec = el("section", "bs-vz-list"); sec.appendChild(el("h4", "", L[0]));
+        const ul = el("ul"); const max = Math.max.apply(null, [1].concat(L[1].map(function (x) { return x.count; })));
+        if (!L[1].length) ul.appendChild(el("li", "bs-fine", "Nothing yet"));
+        L[1].forEach(function (x) {
+          const li = el("li", x.other ? "is-other" : "");
+          const bar = el("i"); bar.style.width = Math.max(2, (x.count / max) * 100) + "%"; li.appendChild(bar);
+          li.appendChild(el(L[3] ? "code" : "span", "", x.other ? "Other" : L[2](x.name)));
+          li.appendChild(el("b", "", String(x.count)));
+          ul.appendChild(li);
+        });
+        sec.appendChild(ul); box.appendChild(sec);
+      });
+    }
+    function recent(rows) {
+      const ul = q(".bs-vz-recent ul"); ul.innerHTML = "";
+      if (!rows.length) { ul.appendChild(el("li", "bs-fine", range === "today" ? "No visits yet today." : "No visits in this range yet.")); return; }
+      rows.forEach(function (v) {
+        const li = el("li", v.live ? "is-live" : ""), det = el("details"), sum = el("summary");
+        sum.appendChild(el("time", "", vzWhen(v.start)));
+        const who = el("span", "bs-vz-who"); who.appendChild(el("strong", "", vzPlace(v))); who.appendChild(el("span", "bs-fine", deviceLine(v))); sum.appendChild(who);
+        sum.appendChild(el("span", "bs-vz-src", v.src === "Direct" ? "Direct" : "via " + v.src));
+        sum.appendChild(el("span", "bs-vz-pg", v.n + (v.n === 1 ? " page" : " pages")));
+        sum.appendChild(el("b", "", v.live ? "here now" : fmtDur(v.dur)));
+        det.appendChild(sum);
+        const trail = el("ol", "bs-vz-trail");
+        v.pages.forEach(function (pg) {
+          const r = el("li"); r.appendChild(el("span", "bs-fine", "+" + fmtDur(pg.t))); r.appendChild(el("code", "", pg.p)); r.appendChild(el("span", "bs-fine", pg.d ? fmtDur(pg.d) + " in view" : "")); trail.appendChild(r);
+        });
+        det.appendChild(trail);
+        const facts = [v.region && v.city ? v.city + ", " + v.region : "", v.screen ? "screen " + v.screen : "", v.lang ? "language " + v.lang : "", v.ref ? "from " + v.ref : "", v.os].filter(Boolean);
+        det.appendChild(el("p", "bs-fine", facts.join(" · ")));
+        li.appendChild(det); ul.appendChild(li);
+      });
+    }
+    function draw() {
+      target.querySelectorAll(".bs-vz-range button").forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.r === range)); });
+      if (!data) return;
+      liveRows = data.live; drawLive(); tiles(data.totals); chart(data.series); lists(data); recent(data.recent);
+    }
+    async function load(fresh) {
+      target.querySelectorAll(".bs-vz-range button").forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.r === range)); });
+      try { data = await B.rpc("visits.stats", { range: range, fresh: !!fresh }); draw(); }
+      catch (e) { fail(e); }
+    }
+    async function refreshLive() {
+      try { const r = await B.rpc("visits.live"); liveRows = r.live; drawLive(); } catch (e) { /* try again next time */ }
+    }
+    const alive = function () { return document.body.contains(w); };
+    tick = setInterval(function () { if (!alive()) return stop(); tickLive(); }, 1000);
+    pollLive = setInterval(function () { if (!alive()) return stop(); if (!document.hidden) refreshLive(); }, 15000);
+    pollAll = setInterval(function () { if (!alive()) return stop(); if (!document.hidden) load(false); }, 120000);
+    function stop() { clearInterval(tick); clearInterval(pollLive); clearInterval(pollAll); }
+    load(false);
+    return w;
+  }
+
   function openHelp() {
     const keys = [["N", "New sticky note"], ["S", "Status"], ["L", "Logo wall"], ["K", "Kind words"], ["M", "Mailbox"],
-      ["P", "Launchpad"], ["B", "Bin"], ["O", "Tidy the icons"], ["Esc", "Close the top window"], ["?", "This list"]];
+      ["P", "Launchpad"], ["V", "Visitors"], ["B", "Bin"], ["O", "Tidy the icons"], ["Esc", "Close the top window"], ["?", "This list"]];
     appWindow("help", "Keyboard shortcuts", "folderOpen", '<dl class="bs-keys">' +
       keys.map(function (k) { return "<dt><kbd>" + k[0] + "</kbd></dt><dd>" + k[1] + "</dd>"; }).join("") +
       "</dl><p class=\"bs-fine\">Drag a note by its top edge, and drop it on the bin to throw it away.</p>");
@@ -1179,6 +1346,7 @@
     { id: "kind", label: "Kind words", key: "k", px: "bubble", scale: 3.4, open: openKind, badge: "pending" },
     { id: "mail", label: "Mailbox", key: "m", px: "mail", scale: 3, open: openMail, badge: "unread" },
     { id: "launchpad", label: "Launchpad", key: "p", px: "rocket", scale: 2.6, open: openLaunchpad },
+    { id: "visitors", label: "Visitors", key: "v", px: "eye", scale: 3, open: openVisitors, badge: "live" },
     { id: "note", label: "New note", key: "n", px: "note", scale: 3.6, open: function () { newNote(); } },
     { id: "bin", label: "Bin", key: "b", px: "trash", scale: 4.4, open: openBin, badge: "bin" },
   ];
@@ -1220,7 +1388,8 @@
       if (!a.badge) return;
       const b = D.icons[a.id].querySelector(".bs-badge"), n = summary[a.badge] || 0;
       b.hidden = !n; b.textContent = n > 99 ? "99+" : String(n);
-      D.icons[a.id].setAttribute("aria-label", "Open " + a.label + (n ? " (" + n + ")" : ""));
+      b.classList.toggle("is-live", a.badge === "live");
+      D.icons[a.id].setAttribute("aria-label", "Open " + a.label + (n ? " (" + n + (a.badge === "live" ? " on the site now" : "") + ")" : ""));
     });
   }
 
