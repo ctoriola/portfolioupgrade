@@ -54,5 +54,19 @@
     "width": 253,
     "height": 120,
     "h": 45
+  },
+  {
+    "name": "Gulpsee",
+    "src": "/assets/img/clients/gulpsee-opkdpq.png",
+    "width": 225,
+    "height": 120,
+    "h": 47
+  },
+  {
+    "name": "Hare & Grouse Gallery",
+    "src": "/assets/img/clients/hare-grouse-gallery-yuonua.png",
+    "width": 185,
+    "height": 120,
+    "h": 50
   }
 ]
