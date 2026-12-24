@@ -1418,3 +1418,18 @@ test("art: a rejected logo can open side by side with the one that shipped", () 
   assert.match(js, /<span class="final-tag">vs\. what shipped<\/span>/);
   assert.match(js, /lb\.classList\.add\("pair"\)/);
 });
+
+test("start a project: four questions write the contact message, and Visitors counts the briefs", async () => {
+  const about = fs.readFileSync("about.html", "utf8"), js = fs.readFileSync("assets/js/brief.js", "utf8");
+  assert.match(about, /<section class="brief" id="start"[^>]*hidden>/, "hidden until the script runs: without it the plain form is all there is");
+  assert.equal((about.match(/<fieldset class="brief-step"/g) || []).length, 4);
+  assert.ok(about.indexOf('class="brief"') < about.indexOf('id="message"'), "it sits above the form it fills");
+  assert.match(about, /\/assets\/js\/brief\.js\?v=/);
+  assert.match(fs.readFileSync("index.html", "utf8"), /href="\/about#start">start a project<\/a>/);
+  assert.match(js, /form\.elements\.message\.value = /, "it writes the message; nothing is sent from the builder");
+  assert.doesNotMatch(js, /fetch\(|sendBeacon/);
+  assert.match(js, /g: "brief"/);
+  const { GOALS } = await import("../api/_lib/visits.js");
+  assert.ok(GOALS.includes("brief"));
+  assert.match(fs.readFileSync("assets/js/backstage-desk.js", "utf8"), /brief: \["Built a project brief"/);
+});

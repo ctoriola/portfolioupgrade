@@ -1114,7 +1114,7 @@
   const deviceLine = (v) => v.model + " · " + v.browser + (v.os && v.os !== "Other" && !/iPhone|iPad|Mac|Windows|Chromebook|Linux/.test(v.model) ? " on " + v.os : "");
   const vzWhen = (t) => (dayShort.format(new Date(t)) === dayShort.format(new Date()) ? "" : dayShort.format(new Date(t)) + ", ") + hhmm.format(new Date(t));
 
-  const GOAL_SAY = { message: ["Sent a message", "sent a message"], email: ["Clicked your email", "clicked your email"],
+  const GOAL_SAY = { message: ["Sent a message", "sent a message"], brief: ["Built a project brief", "built a project brief"], email: ["Clicked your email", "clicked your email"],
     project: ["Opened a live project", "opened a live project"], code: ["Opened the code", "opened the code"], social: ["Opened a social profile", "opened a social profile"],
     guestbook: ["Drew on the doodle wall", "drew on the doodle wall"] };
   function openVisitors() {
