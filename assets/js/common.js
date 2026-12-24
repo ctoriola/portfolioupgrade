@@ -332,6 +332,18 @@
       "....##....",
       "....##....",
     ],
+    eye: [
+      "......######......",
+      "...###oooooo###...",
+      ".##ooooo##ooooo##.",
+      "#ooooo#bbbb#ooooo#",
+      "#oooo#bbkkbb#oooo#",
+      "#oooo#bbkkbb#oooo#",
+      "#ooooo#bbbb#ooooo#",
+      ".##ooooo##ooooo##.",
+      "...###oooooo###...",
+      "......######......",
+    ],
     bubble: [
       "..############..",
       ".#oooooooooooo#.",
@@ -625,11 +637,55 @@
     });
   }
 
+
+  // Visitor counting for Backstage's Visitors app. No cookies, nothing kept on
+  // this device: one call when the page opens, then a check-in every 20 seconds
+  // while it's being looked at, so Backstage knows who's here and for how long.
+  function setupVisits() {
+    if (!/(^|\.)charlestoriola\.com$|^localhost$/.test(location.hostname)) return; // not the Netlify copy
+    if (/^\/backstage/.test(location.pathname)) return;
+    try { if (localStorage.getItem("ct-me") === "1") return; } catch (e) { /* storage blocked */ }
+    let sid = null, idx = 0, seen = 0, since = 0, timer = 0;
+    const post = function (action, payload, keep) {
+      return fetch("/api/rpc", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: action, payload: payload }), keepalive: !!keep, credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    };
+    const looked = function () { return seen + (since ? Date.now() - since : 0); };
+    const beat = function (end) { if (sid) post("visit.beat", { s: sid, i: idx, d: Math.round(looked() / 1000), end: !!end }, end); };
+    function start() {
+      if (!document.hidden) since = Date.now();
+      const q = new URLSearchParams(location.search);
+      const p = { p: location.pathname, r: document.referrer, sw: screen.width, sh: screen.height, touch: navigator.maxTouchPoints > 0,
+        lang: navigator.language || "", utm: q.get("utm_source") || q.get("ref") || "" };
+      try { p.tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { /* old browser */ }
+      const send = function () {
+        post("visit.hit", p).then(function (r) {
+          if (!r || !r.s) return;
+          sid = r.s; idx = r.i;
+          timer = setInterval(function () { if (!document.hidden) beat(false); }, 20000);
+        });
+      };
+      // Android Chrome can say which phone it is (e.g. SM-A515F), if asked
+      const uad = navigator.userAgentData;
+      if (uad && uad.mobile && uad.getHighEntropyValues) {
+        Promise.race([uad.getHighEntropyValues(["model"]), new Promise(function (r) { setTimeout(r, 400); })])
+          .then(function (v) { if (v && v.model) p.model = v.model; }).catch(function () {}).then(send);
+      } else send();
+    }
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) { if (since) { seen += Date.now() - since; since = 0; } beat(true); }
+      else { since = Date.now(); beat(false); }
+    });
+    window.addEventListener("pagehide", function () { if (since) { seen += Date.now() - since; since = 0; } beat(true); clearInterval(timer); });
+    if (document.prerendering) document.addEventListener("prerenderingchange", start, { once: true }); else start();
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     buildDock();
     setupFavicon();
     renderIcons();
     setupCursors();
     setupClock();
+    setupVisits();
   });
 })();

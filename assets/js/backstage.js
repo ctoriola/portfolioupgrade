@@ -153,6 +153,7 @@
   }
   function showDesk() {
     lock.hidden = true; desk.hidden = false;
+    try { if (localStorage.getItem("ct-me") === null) localStorage.setItem("ct-me", "1"); } catch (e) { /* storage blocked */ } // don't count Charles's own visits
     document.dispatchEvent(new CustomEvent("backstage:open"));
   }
   function showLock() {

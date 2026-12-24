@@ -23,10 +23,10 @@ const github = await import("../api/_lib/github.js");
 const ORIGIN = "https://www.charlestoriola.com";
 let ipCounter = 0;
 
-async function call(action, payload = {}, { cookie = "", origin = ORIGIN, method = "POST", ip } = {}) {
+async function call(action, payload = {}, { cookie = "", origin = ORIGIN, method = "POST", ip, headers = {} } = {}) {
   const req = Readable.from([Buffer.from(JSON.stringify({ action, payload }))]);
   req.method = method;
-  req.headers = { origin, cookie, "x-forwarded-for": ip || "10.0.0." + (++ipCounter) };
+  req.headers = { origin, cookie, "x-forwarded-for": ip || "10.0.0." + (++ipCounter), ...headers };
   req.socket = { remoteAddress: "127.0.0.1" };
   const res = { statusCode: 0, headers: {}, body: "", setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(b) { this.body = b; } };
   await handler(req, res);
@@ -713,6 +713,11 @@ const spotLib = await import("../api/_lib/spotlight.js");
 // the fixture's repos, served as GitHub would for owner "o" (dates like "@-2d" are relative to now)
 const repoFixture = () => JSON.parse(fs.readFileSync("tests/fixtures/repos.json", "utf8").replaceAll("ctoriola/", "o/"),
   (_k, v) => (typeof v === "string" && /^@-\d+[dh]$/.test(v) ? new Date(Date.now() - parseInt(v.slice(2), 10) * (v.endsWith("d") ? 864e5 : 36e5)).toISOString() : v));
+const noSpotlightYet = () => {
+  const f = siteFiles();
+  f["data/spotlight.json"] = "{}\n"; f["index.html"] = replaceBlock(f["index.html"], "spotlight", ""); f["llms.txt"] = f["llms.txt"].replace(/^Now building: .*\n/m, "");
+  return f;
+};
 async function withRepos(fn) {
   await withGitHub(async (repo) => {
     const fx = repoFixture(), site = repo.fetch;
@@ -727,7 +732,7 @@ async function withRepos(fn) {
       return { ok: true, status: 200, json: async () => v, text: async () => String(v) };
     };
     await fn(repo);
-  });
+  }, noSpotlightYet());
 }
 const entry = (extra = {}) => ({ title: "Tidepool", pitch: "Shared savings circles for friends and family.", now: "Wiring up Paystack payments.", progress: 45,
   next: [{ text: "Paystack webhooks" }, { text: "Contribution schedule", done: true }], stack: "TypeScript, Next.js", live: "https://tidepool-demo.vercel.app", ...extra });
@@ -754,6 +759,15 @@ test("launchpad: the scan puts work in progress first, says why, and skips forks
   } finally { config.githubDriver = saved.driver; config.github.repo = saved.repo; }
 });
 
+test("launchpad: merge commits aren't shown or counted", () => {
+  const c = (message, parents = 1) => ({ commit: { message }, parents: Array(parents).fill({}) });
+  assert.equal(R.isMerge(c("Merge pull request #13 from ctoriola/claude/inspiring-x")), true);
+  assert.equal(R.isMerge(c("Merge main into feature/livestream")), true);
+  assert.equal(R.isMerge(c("Tidy up", 2)), true);
+  assert.equal(R.isMerge(c("Logo preloader and loading placeholders")), false);
+  assert.equal(R.isMerge(c("Merge the two upload forms")), false);
+});
+
 test("launchpad: reading a README", () => {
   const r = R.readReadme("# Tidepool\n\n![badge](x.svg)\n\nShared savings circles for friends and family, with receipts.\n\n## Roadmap\n- [x] Circles\n- [ ] Payments\n");
   assert.equal(r.title, "Tidepool"); assert.match(r.pitch, /^Shared savings circles/);
@@ -765,7 +779,7 @@ test("launchpad: reading a README", () => {
 
 test("launchpad: launch writes one commit touching only the Spotlight, llms.txt and its data file", async () => {
   await withRepos(async (repo) => {
-    const before = siteFiles();
+    const before = noSpotlightYet();
     const r = await call("launchpad.launch", { name: "tidepool", entry: entry() }, { cookie: signedIn() });
     assert.equal(r.status, 200, JSON.stringify(r.data));
     assert.equal(repo.patches, 1);
@@ -868,4 +882,130 @@ test("launchpad admin actions need a session", async () => {
     const r = await call(a, { name: "tidepool" });
     assert.equal(r.status, 401, a);
   }
+});
+
+// ---------------------------------------------------------------- Visitors
+const V = await import("../api/_lib/visits.js");
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const visitor = (ua, ip, extra = {}) => ({ ip, headers: { "user-agent": ua, "x-vercel-ip-country": "NG", "x-vercel-ip-city": "Lagos", "x-vercel-ip-country-region": "LA", ...extra } });
+
+test("visitors: reading devices, browsers and where people came from", () => {
+  assert.deepEqual(V.readDevice(IPHONE), { browser: "Safari", bv: "18", os: "iOS", device: "phone", model: "iPhone" });
+  assert.equal(V.readDevice(WINDOWS).model, "Windows PC");
+  const samsung = V.readDevice("Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36", { model: "SM-A515F" });
+  assert.deepEqual([samsung.os, samsung.device, samsung.model, samsung.browser], ["Android", "phone", "Samsung Galaxy (SM-A515F)", "Chrome"]);
+  assert.equal(V.readDevice("Mozilla/5.0 (Linux; Android 13; TECNO KJ5 Build/TP1A) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36").model, "TECNO (TECNO KJ5)");
+  assert.equal(V.readDevice("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.1 Safari/605.1.15", { touch: true }).model, "iPad");
+  assert.equal(V.readDevice(IPHONE + " Instagram 350.0").browser, "Instagram app");
+  assert.equal(V.readDevice("Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/131.0 Safari/537.36 Edg/131.0").browser, "Edge");
+  assert.equal(V.readSource("https://www.google.com/", IPHONE).src, "Google");
+  assert.equal(V.readSource("https://gemini.google.com/app", IPHONE).src, "Gemini");
+  assert.deepEqual(V.readSource("https://www.linkedin.com/feed/?x=1", IPHONE), { src: "LinkedIn", ref: "linkedin.com/feed" });
+  assert.equal(V.readSource("https://www.charlestoriola.com/studio", IPHONE).src, "Direct");
+  assert.equal(V.readSource("", IPHONE + " Instagram 350.0").src, "Instagram");
+  assert.equal(V.readSource("https://t.co/abc", IPHONE, "newsletter").src, "Newsletter");
+  assert.equal(V.readSource("https://some-blog.dev/post", IPHONE).src, "some-blog.dev");
+  assert.equal(V.cleanPath("/work/a-minute?x=1#top"), "/work/a-minute");
+  assert.equal(V.cleanPath("/about.html"), "/about");
+  assert.equal(V.cleanPath("/kind-words?t=secret"), "/kind-words");
+  assert.equal(V.cleanPath("https://evil.com/"), "");
+  assert.equal(V.cleanPath("/<script>"), "");
+  assert.equal(V.dayOf(Date.parse("2026-12-24T23:30:00Z")), "2026-12-25", "days are Lagos days");
+});
+
+test("visitors: a visit, its pages and heartbeats; no IP address is stored", async () => {
+  const a = visitor(IPHONE, "41.58.1.2");
+  const h1 = await call("visit.hit", { p: "/", r: "https://www.google.com/", sw: 390, sh: 844, lang: "en-NG", tz: "Africa/Lagos" }, a);
+  assert.equal(h1.status, 200, JSON.stringify(h1.data)); assert.equal(h1.data.i, 0);
+  const h2 = await call("visit.hit", { p: "/studio", r: "https://www.charlestoriola.com/" }, a);
+  assert.equal(h2.data.s, h1.data.s, "same visit"); assert.equal(h2.data.i, 1);
+  // check-ins closer than 8 seconds apart are ignored (pages send one every 20)
+  await call("visit.beat", { s: h2.data.s, i: 1, d: 3 }, a);
+  assert.equal((await db().list("visits"))[0].pages[1].d, 0);
+  await db().merge("visits", h2.data.s, { last: Date.now() - 20e3 });
+  const b = await call("visit.beat", { s: h2.data.s, i: 1, d: 25 }, a);
+  assert.equal(b.data.ok, true);
+  const [v] = await db().list("visits");
+  assert.deepEqual(v.pages.map((x) => x.p), ["/", "/studio"]);
+  assert.equal(v.pages[1].d, 25); assert.equal(v.dur, 25); assert.equal(v.n, 2);
+  assert.deepEqual([v.src, v.country, v.city, v.model, v.browser, v.screen, v.lang], ["Google", "NG", "Lagos", "iPhone", "Safari", "390×844", "en-NG"]);
+  const everything = JSON.stringify(await Promise.all(["visits", "visitorptr", "limits"].map((c) => db().list(c))));
+  assert.ok(!everything.includes("41.58.1.2"), "the IP address isn't stored anywhere");
+  // someone else can't add to this visit
+  const other = await call("visit.beat", { s: h2.data.s, i: 1, d: 9999 }, visitor(IPHONE, "102.89.3.3"));
+  assert.equal(other.data.ok, false);
+  assert.equal((await db().list("visits"))[0].pages[1].d, 25);
+  // a second person is a second visit
+  await call("visit.hit", { p: "/about" }, visitor(WINDOWS, "81.2.69.160", { "x-vercel-ip-country": "GB", "x-vercel-ip-city": "London" }));
+  assert.equal((await db().list("visits")).length, 2);
+});
+
+test("visitors: bots and Charles himself aren't counted; bad pages are refused", async () => {
+  const bot = await call("visit.hit", { p: "/" }, visitor("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "66.249.66.1"));
+  assert.equal(bot.data.skip, true);
+  const me = await call("visit.hit", { p: "/" }, { ...visitor(IPHONE, "41.58.1.2"), cookie: signedIn() });
+  assert.equal(me.data.me, true);
+  assert.equal((await db().list("visits")).length, 0);
+  const bad = await call("visit.hit", { p: "javascript:alert(1)" }, visitor(IPHONE, "41.58.1.2"));
+  assert.equal(bad.status, 400);
+  assert.equal((await call("visit.hit", { p: "/", x: "y".repeat(5000) }, visitor(IPHONE, "41.58.1.2"))).status, 413);
+});
+
+test("visitors: who's on the site now, and who has left", async () => {
+  const a = visitor(IPHONE, "41.58.1.2"), b = visitor(WINDOWS, "81.2.69.160");
+  const ha = await call("visit.hit", { p: "/" }, a);
+  const hb = await call("visit.hit", { p: "/art" }, b);
+  let live = await call("visits.live", {}, { cookie: signedIn() });
+  assert.equal(live.data.live.length, 2);
+  assert.ok(!JSON.stringify(live.data).includes(ha.data.s.split("-")[0]), "the visitor ID isn't sent to Backstage");
+  await call("visit.beat", { s: hb.data.s, i: 0, d: 40, end: true }, b); // closed the tab
+  live = await call("visits.live", {}, { cookie: signedIn() });
+  assert.deepEqual(live.data.live.map((x) => x.page), ["/"]);
+  assert.equal((await call("desk.summary", {}, { cookie: signedIn() })).data.live, 1);
+  // quiet for more than 50 seconds: gone
+  const rows = await db().list("visits");
+  for (const r of rows) await db().merge("visits", r.id, { last: Date.now() - 60e3 });
+  assert.equal((await call("visits.live", {}, { cookie: signedIn() })).data.live.length, 0);
+});
+
+test("visitors: the numbers for today, 7 and 30 days, with finished days saved once", async () => {
+  const now = Date.now(), day = 864e5;
+  const mk = (id, start, extra) => db().set("visits", id, { day: V.dayOf(start), start, last: start + 60e3, away: true, vid: id.slice(0, 2), pages: [{ p: "/", t: 0, d: 30 }], n: 1, dur: 30,
+    browser: "Chrome", os: "Android", device: "phone", model: "TECNO", src: "Google", ref: "", country: "NG", region: "LA", city: "Lagos", screen: "", lang: "", ...extra });
+  await mk("aa-1", now - 5 * 60e3, { pages: [{ p: "/", t: 0, d: 30 }, { p: "/studio", t: 31, d: 90 }], n: 2, dur: 120 });
+  await mk("bb-1", now - 10 * 60e3, { src: "LinkedIn", country: "GB", city: "London" });
+  await mk("aa-2", now - 3 * day, {});
+  await mk("cc-1", now - 20 * day, {});
+  await mk("dd-1", now - 40 * day, {});
+  const c = { cookie: signedIn() };
+  const today = await call("visits.stats", { range: "today" }, c);
+  assert.equal(today.status, 200, JSON.stringify(today.data));
+  assert.deepEqual(today.data.totals, { visitors: 2, visits: 2, views: 3, avg: 75, bounce: 50, pagesPer: 1.5 });
+  assert.equal(today.data.series.length, 24);
+  assert.deepEqual(today.data.sources.map((x) => x.name), ["Google", "LinkedIn"]);
+  assert.equal(today.data.pages[0].name, "/");
+  assert.equal(today.data.recent.length, 2);
+  const week = await call("visits.stats", { range: "7d" }, c);
+  assert.equal(week.data.totals.visits, 3); assert.equal(week.data.series.length, 7);
+  const month = await call("visits.stats", { range: "30d" }, c);
+  assert.equal(month.data.totals.visits, 4); assert.equal(month.data.series.length, 30);
+  // finished days are worked out once and kept
+  const saved = await db().list("visitdays");
+  assert.ok(saved.length >= 29 && !saved.some((r) => r.day === V.dayOf(now)));
+  assert.equal(saved.find((r) => r.day === V.dayOf(now - 3 * day)).visits, 1);
+  // a minute's cache, unless asked fresh
+  await mk("ee-1", now - 60e3, {});
+  assert.equal((await call("visits.stats", { range: "today" }, c)).data.totals.visits, 2);
+  assert.equal((await call("visits.stats", { range: "today", fresh: true }, c)).data.totals.visits, 3);
+  // the daily job forgets visits after 90 days
+  await mk("old-1", now - 91 * day, {});
+  await db().set("visitorptr", "zz", { sid: "zz-1", last: now - 3 * day });
+  const out = await V.cleanup(now);
+  assert.deepEqual(out, { visits: 1, pointers: 1 });
+  assert.equal(await db().get("visits", "old-1"), null);
+});
+
+test("visitors admin actions need a session", async () => {
+  for (const a of ["visits.stats", "visits.live"]) assert.equal((await call(a, {})).status, 401, a);
 });
