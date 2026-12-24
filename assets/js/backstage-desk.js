@@ -1328,13 +1328,13 @@
     try { await load(); } catch (e) { target.innerHTML = '<div class="bs-soon"><p>' + esc(e.message) + "</p></div>"; w._built = false; return w; }
     if (!list.some(function (g) { return g.status === "pending"; }) && list.some(function (g) { return g.status === "live"; })) tab = "live";
     target.innerHTML = '<div class="bs-gb"><div class="bs-kind-top"><div class="bs-tabs" role="tablist" aria-label="Guestbook"></div></div>' + STEPS +
-      '<div class="bs-gb-grid"></div><p class="bs-fine">Signed on the About page. Nothing shows on the site until you put it up; the newest 18 are on the wall.</p></div>';
+      '<div class="bs-gb-grid"></div><p class="bs-fine">Signed on the About page. Nothing shows until you put it up; then it's in the Guestbook folder on the art page (the newest 18).</p></div>';
     const q = function (sel) { return target.querySelector(sel); };
     async function act(action, g, okText) {
       if (busy) return; busy = true; draw();
       const out = await goLive(target, {
         send: function () { return B.rpc(action, { id: g.id }); },
-        url: "/data/guestbook.json", see: "/about#guestbook",
+        url: "/data/guestbook.json", see: "/art",
         check: function (j) { const there = j.some(function (x) { return x.id === g.id; }); return action === "guest.approve" ? there : !there; },
       });
       busy = false;

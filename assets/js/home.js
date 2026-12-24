@@ -237,17 +237,25 @@
     });
     if (reduce) return;
     let ticking = false;
+    // only sheets near the screen are looked at, and every position is read before
+    // anything is written, so the browser lays the page out once per frame, not once
+    // per sheet (that was most of the cost of scrolling here on a phone)
+    const last = [];
     function update() {
       ticking = false;
+      const vh = window.innerHeight;
+      const tops = sheets.map(function (el) { return el.getBoundingClientRect().top; });
+      const hs = sheets.map(function (el) { return el.offsetHeight; });
       for (let i = 0; i < sheets.length - 1; i++) {
-        const me = sheets[i], next = sheets[i + 1];
-        const h = me.offsetHeight;
-        const myTop = me.getBoundingClientRect().top;
-        const gap = next.getBoundingClientRect().top - myTop;   // shrinks as next slides up
-        const p = Math.min(1, Math.max(0, 1 - gap / h));
+        if (tops[i] > vh || tops[i + 1] > vh + hs[i]) { if (last[i]) { sheets[i].style.transform = ""; sheets[i].lastChild.style.opacity = ""; last[i] = 0; } continue; }
+        const gap = tops[i + 1] - tops[i];                       // shrinks as next slides up
+        const p = Math.min(1, Math.max(0, 1 - gap / hs[i]));
         const covered = sheets.length - 1 - i;                  // deeper sheets shrink a touch more
-        me.style.transform = "scale(" + (1 - p * Math.min(0.06, 0.025 * covered)) + ")";
-        me.lastChild.style.opacity = (p * 0.12).toFixed(3);
+        const key = Math.round(p * 1000);
+        if (key === last[i]) continue;                          // nothing changed: write nothing
+        last[i] = key;
+        sheets[i].style.transform = key ? "scale(" + (1 - p * Math.min(0.06, 0.025 * covered)).toFixed(4) + ")" : "";
+        sheets[i].lastChild.style.opacity = (p * 0.12).toFixed(3);
       }
     }
     function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(update); } }
@@ -290,43 +298,24 @@
       wheeling = true;
     }, { passive: false });
 
-    // touch: the page follows the finger with a little lag, then a
-    // flick carries on as momentum and glides to a stop
-    let touchY = 0, touchT = 0, flick = 0, tracking = false;
-    window.addEventListener("touchstart", function (e) {
-      if (busy() || e.touches.length > 1 || document.body.classList.contains("drawing")) { tracking = false; return; }
-      // sideways-scrolling rows (the client logos) keep their native swipe
-      if (e.target.closest && e.target.closest("[data-scroll-x]")) { tracking = false; return; }
-      tracking = true;
-      touchY = e.touches[0].clientY; touchT = performance.now(); flick = 0;
-      target = current = window.scrollY;
-    }, { passive: true });
-    window.addEventListener("touchmove", function (e) {
-      if (!tracking || e.touches.length > 1) return;
-      e.preventDefault();
-      const y = e.touches[0].clientY, now = performance.now();
-      const dy = touchY - y, dt = Math.max(1, now - touchT);
-      touchY = y; touchT = now;
-      flick = flick * 0.6 + (dy / dt) * 0.4;           // smoothed px per ms
-      target = clampY(target + dy);
-      ease = 0.2;
-      wheeling = true;
-    }, { passive: false });
-    window.addEventListener("touchend", function () {
-      if (!tracking) return;
-      tracking = false;
-      if (performance.now() - touchT > 90) flick = 0;   // finger rested before lifting
-      target = clampY(target + flick * 520);
-      ease = 0.06;
-      wheeling = true;
-    }, { passive: true });
+    // Touch scrolls natively. (It used to be driven from here, finger and flick,
+    // which on phones meant every frame of scrolling waited on JavaScript: it felt
+    // laggy on a Pixel 7.) The hero and heading still lag and settle, from the
+    // scroll speed, below.
 
     // keyboard, scrollbar or anchor jumps: hand control back to native scroll
     ["keydown", "mousedown"].forEach(function (ev) {
       window.addEventListener(ev, function () { wheeling = false; }, { passive: true });
     });
 
+    // the loop runs only while something moves, and sleeps once it settles
+    let raf = 0, still = 0;
+    const wake = function () { still = 0; if (!raf) raf = requestAnimationFrame(tick); };
+    window.addEventListener("scroll", wake, { passive: true });
+    window.addEventListener("wheel", wake, { passive: true });
+
     function tick() {
+      raf = 0;
       if (wheeling) {
         current += (target - current) * ease;
         if (Math.abs(target - current) < 0.4) { current = target; wheeling = false; }
@@ -351,10 +340,12 @@
         figImg.style.transform = "translate3d(0," + (y * 0.12 + o * 0.2).toFixed(1) + "px,0) scale(" + (1 - p * 0.06).toFixed(4) + ")";
       }
       // work heading: rises in with a lag, overshoots slightly, settles
-      head.style.transform = "translate3d(0," + (o * 0.9).toFixed(1) + "px,0)";
-      requestAnimationFrame(tick);
+      head.style.transform = Math.abs(o) < 0.05 ? "" : "translate3d(0," + (o * 0.9).toFixed(1) + "px,0)";
+      // settled: no wheel glide, no spring, page not moving for a few frames
+      if (!wheeling && Math.abs(off) < 0.05 && Math.abs(offV) < 0.05 && vel === 0) { if (++still > 3) { off = offV = 0; return; } } else still = 0;
+      raf = requestAnimationFrame(tick);
     }
-    requestAnimationFrame(tick);
+    wake();
   }
 
   document.addEventListener("DOMContentLoaded", function () {

@@ -641,10 +641,11 @@
     // 3. drag it home: overshoots a touch, tilting as it swings in
     let lastX = off.x;
     await tween(o.tDrag || 820, function (t) {
+      const h = home();   // read before writing, so the browser needn't redo the page's styles mid-frame
       const e = ease.back(t), x = off.x * (1 - e), y = off.y * (1 - e);
       const swing = Math.max(-6, Math.min(6, (x - lastX) * 0.35)); lastX = x;
       set(x, y, rot0 * (1 - Math.min(1, t * 1.3)) - swing * (1 - t), o.opacity0 == null ? null : o.opacity0 + (1 - o.opacity0) * Math.min(1, t * 1.6));
-      const h = home(); put(c, h.x + x + grab.x, h.y + y + grab.y, 0.86);
+      put(c, h.x + x + grab.x, h.y + y + grab.y, 0.86);
     });
     el.style.translate = ""; el.style.rotate = ""; el.style.opacity = ""; tx = ty = 0;
     if (o.onLand) o.onLand();
@@ -685,6 +686,7 @@
     const list = els.filter(function (el) { return !els.some(function (o) { return o !== el && o.contains(el); }); });
     if (!list.length) return;
     const queue = []; let running = 0, lastStart = 0;
+    const most = window.matchMedia("(hover: none)").matches ? 2 : 4;   // phones: two cursors at a time
     // no cursor to spare (or it scrolled away meanwhile): it slides home by itself
     const snap = function (el) {
       el.style.transition = "translate .45s var(--ease), rotate .45s var(--ease), opacity .45s";
@@ -693,7 +695,7 @@
     };
     const inView = function (el) { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < vw; };
     function pump() {
-      while (running < 4 && queue.length) {
+      while (running < most && queue.length) {
         const job = queue.shift(); running++;
         const gap = Math.max(0, lastStart + 90 - performance.now()); lastStart = performance.now() + gap;
         wait(gap).then(job).catch(function () {}).then(function () { running--; pump(); });
@@ -704,7 +706,7 @@
         if (!en.isIntersecting) return;
         io.unobserve(en.target);
         const el = en.target;
-        if (queue.length >= 6) { snap(el); return; }
+        if (queue.length >= most + 2) { snap(el); return; }
         queue.push(function () {
           if (!inView(el)) { snap(el); return; }
           const r = el.getBoundingClientRect();

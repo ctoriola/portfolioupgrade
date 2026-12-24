@@ -104,6 +104,12 @@ body.drawing .ink-bar { transform: translate(-50%, 0); opacity: 1; }
   -webkit-mask-image: linear-gradient(to top, #000 35%, transparent);
           mask-image: linear-gradient(to top, #000 35%, transparent);
 }
+/* Touch screens: a plain fade instead of the frosted blur. Blurring a full-width
+   strip of the page on every frame of scrolling is one of the costliest things a
+   phone's graphics chip can be asked to do. */
+@media (hover: none) {
+  .dock-fade { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(to top, var(--bg) 18%, rgba(244,244,244,.85) 45%, rgba(244,244,244,0)); height: 130px; }
+}
 .dock {
   position: fixed; left: 0; right: 0; bottom: 0;
   height: var(--nav-h);
@@ -274,6 +280,7 @@ body.intro-done .hero-figure .screen-glint { animation: glint 4s 0.2s ease-in-ou
 main { overflow-x: clip; }
 .pull-layer { position: fixed; inset: 0; z-index: 70; pointer-events: none; overflow: hidden; }
 .pull-cursor { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; filter: drop-shadow(0 2px 2px rgba(0,0,0,.18)); }
+@media (hover: none) { .pull-cursor { filter: none; } }
 .pull-cursor svg { display: block; }
 
 /* reveal choreography */
@@ -857,6 +864,11 @@ html.js .spot:not(.on) .spot-pen > span { opacity: 0; transform: translateX(-14p
 .window-body figcaption span { display: block; color: var(--muted); }
 .window-body .note { grid-column: 1 / -1; font-size: 13.5px; color: var(--muted); margin: 0; line-height: 1.55; }
 .window-body .note a { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+.window-body.gb-win { display: block; }
+.window-body.gb-win .note { margin-bottom: 14px; }
+.window-body.gb-win .gb-wall { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.window-body.gb-win .gb-wall[data-count="0"]::before { content: none; }
+.window-body.gb-win .gb-card { background: #f6f6f6; box-shadow: none; }
 
 .lightbox {
   position: fixed; inset: 0; z-index: 70; background: rgba(15,15,15,.82);

@@ -23,6 +23,12 @@
       'There\'s more where this came from: event films, livestream clips, decks and the rest. Email me at <a href="mailto:toriola333@gmail.com">toriola333@gmail.com</a> and I\'ll share what fits what you\'re building.' },
   ];
 
+  // the Guestbook folder: drawings visitors left on the About page, published into
+  // #guestbook-wall by Backstage
+  const gbSource = document.getElementById("guestbook-wall");
+  const gbCount = gbSource ? +(gbSource.querySelector(".gb-wall") || { dataset: {} }).dataset.count || 0 : 0;
+  if (gbSource) FOLDERS.push({ id: "guestbook", name: "Guestbook", pos: [0.30, 0.05], guestbook: true, full: gbCount > 0 });
+
   const desk = document.getElementById("desktop");
   const els = {};
 
@@ -53,7 +59,17 @@
 
   // ---------- windows (dragging, stacking and closing come from desk.js) ----------
   const esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  function openGuestbook(f) {
+    const body = document.createElement("div");
+    body.innerHTML = '<p class="note">' + (gbCount ? "Drawn by visitors, in the same pen as the dock's. " : "No drawings yet. ") +
+      '<a href="/about#guestbook">Sign the guestbook</a> on the About page and I\'ll pin yours up here.</p>' + gbSource.innerHTML;
+    window.Desk.open({
+      id: f.id, title: f.name, count: gbCount ? gbCount + (gbCount === 1 ? " drawing" : " drawings") : "", body: body, bodyClass: "gb-win",
+      onOpen: function (win) { if (window.CTGuestbook) window.CTGuestbook.wall(win); },
+    });
+  }
   function openWindow(f) {
+    if (f.guestbook) return openGuestbook(f);
     let body = "";
     if (f.note) body += '<p class="note">' + f.note + "</p>";
     (f.items || []).forEach(function (it, i) {
@@ -91,7 +107,7 @@
   FOLDERS.forEach(function (f) {
     els[f.id] = window.Desk.icon(desk, {
       id: f.id, label: f.name,
-      html: '<span class="f-closed" data-px="folder" data-scale="2"></span><span class="f-open" data-px="folderOpen" data-scale="2"></span>',
+      html: '<span class="f-closed" data-px="' + (f.full ? "folderFull" : "folder") + '" data-scale="2"></span><span class="f-open" data-px="folderOpen" data-scale="2"></span>',
       onOpen: function () { openWindow(f); },
     });
   });

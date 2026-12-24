@@ -1,11 +1,10 @@
-/* The guestbook on the About page.
-   - The pad is a 100 × 66 grid of chunky ink pixels, the same blue pen as the dock's.
-     Strokes are kept as grid points and sent as plain numbers.
-   - Drawings on the wall draw themselves, line by line, when they come into view. */
+/* The guestbook.
+   - The pad (About page) is a 100 × 66 grid of chunky ink pixels, the same blue pen
+     as the dock's. Strokes are kept as grid points and sent as plain numbers.
+   - The wall (the Guestbook folder on the art page, through CTGuestbook.wall) redraws
+     each drawing in ink pixels, stroke by stroke, when it comes into view. */
 (function () {
   "use strict";
-  const box = document.querySelector(".guestbook");
-  if (!box) return;
   const W = 100, H = 66, MAX = 1500, MIN = 12, INK = "#2f5bff";
 
   // ---------- the wall ----------
@@ -37,16 +36,6 @@
       if (e2 <= dx) { err += dx; y0 += sy; }
     }
   }
-  const walls = [];
-  box.querySelectorAll(".gb-card").forEach(function (card) {
-    const svg = card.querySelector("svg");
-    const c = document.createElement("canvas");
-    c.width = 100; c.height = 66; c.className = "gb-px";
-    c.setAttribute("role", "img"); c.setAttribute("aria-label", svg.getAttribute("aria-label") || "A drawing");
-    svg.replaceWith(c);
-    const g = c.getContext("2d"); g.fillStyle = "#2f5bff";
-    walls.push({ card: card, g: g, cells: cellsOf(svg) });
-  });
   function play(w, delay) {
     const n = w.cells.length / 2;
     if (still) { for (let i = 0; i < n; i++) w.g.fillRect(w.cells[2 * i] - 1, w.cells[2 * i + 1] - 1, 2, 2); return; }
@@ -61,7 +50,19 @@
       });
     }, delay);
   }
-  if ("IntersectionObserver" in window) {
+  // swap each drawing's SVG for a pixel canvas, and play it once it's in view
+  function wall(root) {
+    const walls = [];
+    root.querySelectorAll(".gb-card svg").forEach(function (svg) {
+      const c = document.createElement("canvas");
+      c.width = W; c.height = H; c.className = "gb-px";
+      c.setAttribute("role", "img"); c.setAttribute("aria-label", svg.getAttribute("aria-label") || "A drawing");
+      const cells = cellsOf(svg);
+      svg.replaceWith(c);
+      const g = c.getContext("2d"); g.fillStyle = INK;
+      walls.push({ card: c.closest(".gb-card"), g: g, cells: cells });
+    });
+    if (!("IntersectionObserver" in window)) { walls.forEach(function (w) { play(w, 0); }); return; }
     const io = new IntersectionObserver(function (list) {
       let k = 0;
       list.forEach(function (e) {
@@ -71,7 +72,11 @@
       });
     }, { threshold: 0.45 });
     walls.forEach(function (w) { io.observe(w.card); });
-  } else walls.forEach(function (w) { play(w, 0); });
+  }
+  window.CTGuestbook = { wall: wall };
+
+  const box = document.querySelector(".guestbook");
+  if (!box) return;
 
   // ---------- the pad ----------
   const open = box.querySelector(".gb-open"), form = box.querySelector(".gb-pad"), thanks = box.querySelector(".gb-thanks");
