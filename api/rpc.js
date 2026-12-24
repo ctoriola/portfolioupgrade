@@ -65,6 +65,7 @@ const ACTIONS = {
   // visitor counting: every public page reports a visit and a heartbeat while it's open
   "visit.hit": { run: visits.hit, access: "public", maxBody: 4 * 1024 },
   "visit.beat": { run: visits.beat, access: "public", maxBody: 1024 },
+  "visit.goal": { run: visits.goal, access: "public", maxBody: 1024 },
   "visits.stats": { run: visits.stats, access: "admin" },
   "visits.live": { run: visits.live, access: "admin" },
   "security.get": { run: security.get, access: "admin" },

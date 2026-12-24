@@ -805,6 +805,29 @@
     };
     const looked = function () { return seen + (since ? Date.now() - since : 0); };
     const beat = function (end) { if (sid) post("visit.beat", { s: sid, i: idx, d: Math.round(looked() / 1000), end: !!end }, end); };
+    // goals: getting in touch, opening a project, the code or a social profile
+    const waiting = [];
+    const goal = function (g, to) { if (sid) post("visit.goal", { s: sid, g: g, to: to || "" }, true); else if (waiting.length < 10) waiting.push([g, to]); };
+    const goalOf = function (a) {
+      const h = a.getAttribute("href") || "";
+      if (/^mailto:/i.test(h)) return ["email", ""];
+      if (!/^https?:/i.test(h)) return null;
+      let u; try { u = new URL(h, location.href); } catch (e) { return null; }
+      const host = u.hostname.replace(/^www\./, "");
+      if (host === location.hostname.replace(/^www\./, "") || /(^|\.)charlestoriola\.com$|(^|\.)netlify\.app$/.test(host)) return null;
+      if (/^(instagram\.com|linkedin\.com|youtube\.com|youtu\.be|x\.com|twitter\.com|behance\.net|dribbble\.com|tiktok\.com|threads\.net)$/.test(host)) return ["social", host];
+      if (host === "github.com") return ["code", (host + u.pathname.split("/").slice(0, 3).join("/")).replace(/\/$/, "")];
+      if (/^(fonts\.|cdn\.)/.test(host)) return null;
+      return ["project", host];
+    };
+    const onLink = function (e) {
+      const a = e.target.closest && e.target.closest("a[href]");
+      const g = a && goalOf(a);
+      if (g) goal(g[0], g[1].replace(/[^\w.\-/]/g, "").slice(0, 80));
+    };
+    document.addEventListener("click", onLink, true);
+    document.addEventListener("auxclick", function (e) { if (e.button === 1) onLink(e); }, true);
+    document.addEventListener("ct:goal", function (e) { if (e.detail && e.detail.g) goal(e.detail.g, e.detail.to); });
     function start() {
       if (!document.hidden) since = Date.now();
       const q = new URLSearchParams(location.search);
@@ -815,6 +838,7 @@
         post("visit.hit", p).then(function (r) {
           if (!r || !r.s) return;
           sid = r.s; idx = r.i;
+          waiting.splice(0).forEach(function (x) { goal(x[0], x[1]); });
           timer = setInterval(function () { if (!document.hidden) beat(false); }, 20000);
         });
       };

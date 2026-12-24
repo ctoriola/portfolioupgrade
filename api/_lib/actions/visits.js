@@ -8,6 +8,10 @@ export async function hit(p, ctx) {
   return V.hit(p, ctx);
 }
 export const beat = (p, ctx) => V.beat(p, ctx);
+export async function goal(p, ctx) {
+  await limit("goal:" + ctx.ip, 120, 3600e3, "Slow down a little.");
+  return V.goal(p, ctx);
+}
 
 // The numbers for a range, worked out at most once a minute
 export async function stats(p, ctx) {

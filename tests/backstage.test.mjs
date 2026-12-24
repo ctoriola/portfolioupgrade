@@ -1025,7 +1025,7 @@ test("visitors: the numbers for today, 7 and 30 days, with finished days saved o
   const c = { cookie: signedIn() };
   const today = await call("visits.stats", { range: "today" }, c);
   assert.equal(today.status, 200, JSON.stringify(today.data));
-  assert.deepEqual(today.data.totals, { visitors: 2, visits: 2, views: 3, avg: 75, bounce: 50, pagesPer: 1.5 });
+  assert.deepEqual(today.data.totals, { visitors: 2, visits: 2, views: 3, avg: 75, bounce: 50, pagesPer: 1.5, converted: 0, conv: 0 });
   assert.equal(today.data.series.length, 24);
   assert.deepEqual(today.data.sources.map((x) => x.name), ["Google", "LinkedIn"]);
   assert.equal(today.data.pages[0].name, "/");
@@ -1048,6 +1048,30 @@ test("visitors: the numbers for today, 7 and 30 days, with finished days saved o
   const out = await V.cleanup(now);
   assert.deepEqual(out, { visits: 1, pointers: 1 });
   assert.equal(await db().get("visits", "old-1"), null);
+});
+
+test("visitors: goals are recorded once per visit, only by its own browser, and add up by source", async () => {
+  const a = visitor(IPHONE, "41.58.1.2");
+  const h = await call("visit.hit", { p: "/work/vatclear", r: "https://www.linkedin.com/" }, a);
+  const g = (x, who = a) => call("visit.goal", { s: h.data.s, ...x }, who);
+  assert.equal((await g({ g: "project", to: "thetaxapp.vercel.app" })).data.ok, true);
+  await g({ g: "project", to: "thetaxapp.vercel.app" }); // the same click twice counts once
+  await g({ g: "code", to: "github.com/ctoriola/taxapp" });
+  assert.equal((await g({ g: "hack", to: "x" })).data.ok, false, "only known goals");
+  assert.equal((await g({ g: "email" }, visitor(IPHONE, "102.89.3.3"))).data.ok, false, "someone else can't add to this visit");
+  await g({ g: "social", to: "<script>" });
+  const [v] = await db().list("visits");
+  assert.deepEqual(v.goals.map((x) => [x.g, x.to, x.p]), [["project", "thetaxapp.vercel.app", "/work/vatclear"], ["code", "github.com/ctoriola/taxapp", "/work/vatclear"], ["social", "", "/work/vatclear"]]);
+  await call("visit.hit", { p: "/about" }, visitor(WINDOWS, "81.2.69.160")); // a visit that does nothing
+  const c = { cookie: signedIn() };
+  const st = (await call("visits.stats", { range: "today", fresh: true }, c)).data;
+  assert.equal(st.totals.converted, 1); assert.equal(st.totals.conv, 50);
+  assert.deepEqual(st.goals.filter((x) => x.count).map((x) => x.name), ["project", "code", "social"]);
+  assert.deepEqual(st.conversions, [{ name: "LinkedIn", count: 1, conv: 1, rate: 100 }]);
+  assert.deepEqual(st.opened.map((x) => x.name).sort(), ["github.com/ctoriola/taxapp", "thetaxapp.vercel.app"]);
+  assert.equal(st.goalPages[0].name, "/work/vatclear");
+  assert.equal(st.recent.find((x) => x.goals.length).goals.length, 3);
+  assert.equal((await call("visit.goal", { s: h.data.s, g: "email", x: "y".repeat(2000) }, a)).status, 413);
 });
 
 test("visitors admin actions need a session", async () => {

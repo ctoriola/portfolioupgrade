@@ -1114,6 +1114,8 @@
   const deviceLine = (v) => v.model + " · " + v.browser + (v.os && v.os !== "Other" && !/iPhone|iPad|Mac|Windows|Chromebook|Linux/.test(v.model) ? " on " + v.os : "");
   const vzWhen = (t) => (dayShort.format(new Date(t)) === dayShort.format(new Date()) ? "" : dayShort.format(new Date(t)) + ", ") + hhmm.format(new Date(t));
 
+  const GOAL_SAY = { message: ["Sent a message", "sent a message"], email: ["Clicked your email", "clicked your email"],
+    project: ["Opened a live project", "opened a live project"], code: ["Opened the code", "opened the code"], social: ["Opened a social profile", "opened a social profile"] };
   function openVisitors() {
     const w = appWindow("visitors", "Visitors", "eye", '<div class="bs-soon"><p class="bs-loading">Looking around…</p></div>');
     if (w._built) return w;
@@ -1127,7 +1129,8 @@
       '<ul class="bs-vz-now" aria-label="On the site right now"></ul>' +
       '<div class="bs-vz-tiles"></div>' +
       '<div class="bs-vz-chart"><div class="bs-vz-bars" role="list"></div><div class="bs-vz-axis"></div><p class="bs-vz-read bs-fine"></p></div>' +
-      '<div class="bs-vz-lists"></div>' +
+      '<section class="bs-vz-goals"><h4>Goals</h4><ul class="bs-vz-gl"></ul><div class="bs-vz-lists bs-vz-glists"></div></section>' +
+      '<div class="bs-vz-lists bs-vz-main"></div>' +
       '<div class="bs-vz-recent"><h4>Visits</h4><ul></ul></div>' +
       '<p class="bs-fine bs-vz-foot"><span>No cookies, and IP addresses are never stored: each visitor gets an anonymous ID that changes every day. Visits are forgotten after 90 days.</span> <span class="bs-vz-me"></span></p>' +
       "</div>";
@@ -1173,7 +1176,8 @@
       [["Visitors", String(t.visitors), range === "today" ? "different people today" : "different people each day, added up"],
         ["Page views", String(t.views), t.pagesPer + " pages a visit"],
         ["Time on site", fmtDur(t.avg), "average visit, while the page was in view"],
-        ["Left after one page", t.bounce + "%", t.visits + (t.visits === 1 ? " visit" : " visits")]].forEach(function (x) {
+        ["Left after one page", t.bounce + "%", t.visits + (t.visits === 1 ? " visit" : " visits")],
+        ["Took action", (t.conv || 0) + "%", (t.converted || 0) + (t.converted === 1 ? " visit" : " visits") + " got in touch or opened something"]].forEach(function (x) {
         const d = el("div", "bs-vz-tile"); d.appendChild(el("p", "bs-lp-label", x[0])); d.appendChild(el("b", "", x[1])); d.appendChild(el("p", "bs-fine", x[2])); box.appendChild(d);
       });
     }
@@ -1204,7 +1208,7 @@
       });
     }
     function lists(d) {
-      const box = q(".bs-vz-lists"); box.innerHTML = "";
+      const box = q(".bs-vz-main"); box.innerHTML = "";
       [["Pages", d.pages, function (n) { return n; }, true], ["Where they came from", d.sources, function (n) { return n; }],
         ["Countries", d.countries, countryName], ["Cities", d.cities, function (n) { const p = n.split(", "); return p[1] ? p[0] + ", " + countryName(p[1]) : n; }],
         ["Devices", d.devices, function (n) { return n; }], ["Browsers", d.browsers, function (n) { return n; }]].forEach(function (L) {
@@ -1221,13 +1225,46 @@
         sec.appendChild(ul); box.appendChild(sec);
       });
     }
+    function goals(d) {
+      const ul = q(".bs-vz-gl"); ul.innerHTML = "";
+      const visits = d.totals.visits || 0;
+      (d.goals || []).forEach(function (g) {
+        const li = el("li", g.count ? "" : "is-none");
+        li.appendChild(el("span", "", GOAL_SAY[g.name][0]));
+        li.appendChild(el("b", "", String(g.count)));
+        li.appendChild(el("span", "bs-fine", visits ? Math.round((g.count / visits) * 1000) / 10 + "% of visits" : "–"));
+        ul.appendChild(li);
+      });
+      const box = q(".bs-vz-glists"); box.innerHTML = "";
+      [["Sources that lead somewhere", d.conversions || [], function (x) { return x.name; }, function (x) { return x.conv + " of " + x.count + " · " + x.rate + "%"; }, function (x) { return x.rate; }, 100],
+        ["What they opened", d.opened || [], function (x) { return x.other ? "Other" : x.name; }, function (x) { return String(x.count); }, function (x) { return x.count; }],
+        ["Pages they acted on", d.goalPages || [], function (x) { return x.other ? "Other" : x.name; }, function (x) { return String(x.count); }, function (x) { return x.count; }, 0, true]].forEach(function (L) {
+        const sec = el("section", "bs-vz-list"); sec.appendChild(el("h4", "", L[0]));
+        const list = el("ul"), max = L[5] || Math.max.apply(null, [1].concat(L[1].map(L[4])));
+        if (!L[1].length) list.appendChild(el("li", "bs-fine", "Nothing yet"));
+        L[1].forEach(function (x) {
+          const li = el("li", x.other ? "is-other" : "");
+          const bar = el("i"); bar.style.width = Math.max(2, (L[4](x) / max) * 100) + "%"; li.appendChild(bar);
+          li.appendChild(el(L[6] ? "code" : "span", "", L[2](x)));
+          li.appendChild(el("b", "", L[3](x)));
+          list.appendChild(li);
+        });
+        sec.appendChild(list); box.appendChild(sec);
+      });
+    }
     function recent(rows) {
       const ul = q(".bs-vz-recent ul"); ul.innerHTML = "";
       if (!rows.length) { ul.appendChild(el("li", "bs-fine", range === "today" ? "No visits yet today." : "No visits in this range yet.")); return; }
       rows.forEach(function (v) {
         const li = el("li", v.live ? "is-live" : ""), det = el("details"), sum = el("summary");
         sum.appendChild(el("time", "", vzWhen(v.start)));
+        const gs = v.goals || [];
         const who = el("span", "bs-vz-who"); who.appendChild(el("strong", "", vzPlace(v))); who.appendChild(el("span", "bs-fine", deviceLine(v))); sum.appendChild(who);
+        if (gs.length) {
+          li.classList.add("did");
+          const kinds = gs.map(function (x) { return x.g; }).filter(function (g, i, a) { return a.indexOf(g) === i; });
+          who.appendChild(el("span", "bs-vz-did", "★ " + kinds.map(function (g) { return GOAL_SAY[g][1]; }).join(", ")));
+        }
         sum.appendChild(el("span", "bs-vz-src", v.src === "Direct" ? "Direct" : "via " + v.src));
         sum.appendChild(el("span", "bs-vz-pg", v.n + (v.n === 1 ? " page" : " pages")));
         sum.appendChild(el("b", "", v.live ? "here now" : fmtDur(v.dur)));
@@ -1235,6 +1272,9 @@
         const trail = el("ol", "bs-vz-trail");
         v.pages.forEach(function (pg) {
           const r = el("li"); r.appendChild(el("span", "bs-fine", "+" + fmtDur(pg.t))); r.appendChild(el("code", "", pg.p)); r.appendChild(el("span", "bs-fine", pg.d ? fmtDur(pg.d) + " in view" : "")); trail.appendChild(r);
+        });
+        gs.forEach(function (x) {
+          const r = el("li", "is-goal"); r.appendChild(el("span", "bs-fine", "+" + fmtDur(x.t))); r.appendChild(el("span", "", "★ " + GOAL_SAY[x.g][0] + (x.to ? ": " + x.to : "") + " (on " + x.p + ")")); r.appendChild(el("span")); trail.appendChild(r);
         });
         det.appendChild(trail);
         const facts = [v.region && v.city ? v.city + ", " + v.region : "", v.screen ? "screen " + v.screen : "", v.lang ? "language " + v.lang : "", v.ref ? "from " + v.ref : "", v.os].filter(Boolean);
@@ -1245,7 +1285,7 @@
     function draw() {
       target.querySelectorAll(".bs-vz-range button").forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.r === range)); });
       if (!data) return;
-      liveRows = data.live; drawLive(); tiles(data.totals); chart(data.series); lists(data); recent(data.recent);
+      liveRows = data.live; drawLive(); tiles(data.totals); chart(data.series); goals(data); lists(data); recent(data.recent);
     }
     async function load(fresh) {
       target.querySelectorAll(".bs-vz-range button").forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.r === range)); });
