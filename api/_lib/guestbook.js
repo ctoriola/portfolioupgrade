@@ -88,7 +88,7 @@ export function renderDoodleWeek(list) {
   const until = (g.pinned || g.at) + WEEK_MS;
   return '<section class="doodle-week" data-until="' + until + '" aria-labelledby="dw-h" hidden>' +
     '<div class="dw-text"><p class="dw-kicker"><span data-px="pen" data-scale="1.4"></span>Doodle of the week</p>' +
-    '<h2 id="dw-h">Drawn by a visitor, pinned up by me.</h2>' +
+    '<h2 id="dw-h">Showcasing my favorite doodle this week.</h2>' +
     '<p class="dim">Every week the newest doodle on the wall gets this spot. Yours could be next: grab the pen on the dock, draw on any page and press Pin to the doodle wall.</p>' +
     '<p class="dw-links"><a class="link" href="/art#doodle-wall">See the whole wall</a><a class="link" href="/about#doodle-wall">Draw one</a></p></div>' +
     card + "</section>";
