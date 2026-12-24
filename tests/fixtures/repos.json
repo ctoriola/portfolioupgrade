@@ -1,0 +1,324 @@
+{
+ "/users/ctoriola/repos": [
+  {
+   "name": "tidepool",
+   "full_name": "ctoriola/tidepool",
+   "private": false,
+   "fork": false,
+   "archived": false,
+   "description": null,
+   "homepage": "https://tidepool-demo.vercel.app",
+   "html_url": "https://github.com/ctoriola/tidepool",
+   "pushed_at": "@-2h",
+   "created_at": "@-58d",
+   "language": "TypeScript"
+  },
+  {
+   "name": "lanternbox",
+   "full_name": "ctoriola/lanternbox",
+   "private": false,
+   "fork": false,
+   "archived": false,
+   "description": null,
+   "homepage": "https://lanternbox.vercel.app",
+   "html_url": "https://github.com/ctoriola/lanternbox",
+   "pushed_at": "@-9d",
+   "created_at": "@-40d",
+   "language": "JavaScript"
+  },
+  {
+   "name": "papertrail",
+   "full_name": "ctoriola/papertrail",
+   "private": false,
+   "fork": false,
+   "archived": false,
+   "description": "Turn receipts into tidy monthly expense reports.",
+   "homepage": "https://papertrail-demo.vercel.app",
+   "html_url": "https://github.com/ctoriola/papertrail",
+   "pushed_at": "@-70d",
+   "created_at": "@-200d",
+   "language": "Python"
+  },
+  {
+   "name": "oldsite",
+   "full_name": "ctoriola/oldsite",
+   "private": false,
+   "fork": false,
+   "archived": false,
+   "description": "My first portfolio.",
+   "homepage": null,
+   "html_url": "https://github.com/ctoriola/oldsite",
+   "pushed_at": "@-300d",
+   "created_at": "@-700d",
+   "language": "HTML"
+  },
+  {
+   "name": "someones-lib",
+   "full_name": "ctoriola/someones-lib",
+   "private": false,
+   "fork": true,
+   "archived": false,
+   "description": "A fork",
+   "homepage": null,
+   "html_url": "https://github.com/ctoriola/someones-lib",
+   "pushed_at": "@-1d",
+   "created_at": "@-5d",
+   "language": "JavaScript"
+  },
+  {
+   "name": "portfolioupgrade",
+   "full_name": "ctoriola/portfolioupgrade",
+   "private": false,
+   "fork": false,
+   "archived": false,
+   "description": null,
+   "homepage": null,
+   "html_url": "https://github.com/ctoriola/portfolioupgrade",
+   "pushed_at": "@-1h",
+   "created_at": "@-50d",
+   "language": "JavaScript"
+  },
+  {
+   "name": "ctoriola",
+   "full_name": "ctoriola/ctoriola",
+   "private": false,
+   "fork": false,
+   "archived": false,
+   "description": "Config files for my GitHub profile.",
+   "homepage": null,
+   "html_url": "https://github.com/ctoriola/ctoriola",
+   "pushed_at": "@-20d",
+   "created_at": "@-900d",
+   "language": ""
+  }
+ ],
+ "/repos/ctoriola/tidepool": {
+  "name": "tidepool",
+  "full_name": "ctoriola/tidepool",
+  "private": false,
+  "fork": false,
+  "archived": false,
+  "description": null,
+  "homepage": "https://tidepool-demo.vercel.app",
+  "html_url": "https://github.com/ctoriola/tidepool",
+  "pushed_at": "@-2h",
+  "created_at": "@-58d",
+  "language": "TypeScript"
+ },
+ "/repos/ctoriola/lanternbox": {
+  "name": "lanternbox",
+  "full_name": "ctoriola/lanternbox",
+  "private": false,
+  "fork": false,
+  "archived": false,
+  "description": null,
+  "homepage": "https://lanternbox.vercel.app",
+  "html_url": "https://github.com/ctoriola/lanternbox",
+  "pushed_at": "@-9d",
+  "created_at": "@-40d",
+  "language": "JavaScript"
+ },
+ "/repos/ctoriola/papertrail": {
+  "name": "papertrail",
+  "full_name": "ctoriola/papertrail",
+  "private": false,
+  "fork": false,
+  "archived": false,
+  "description": "Turn receipts into tidy monthly expense reports.",
+  "homepage": "https://papertrail-demo.vercel.app",
+  "html_url": "https://github.com/ctoriola/papertrail",
+  "pushed_at": "@-70d",
+  "created_at": "@-200d",
+  "language": "Python"
+ },
+ "/repos/ctoriola/oldsite": {
+  "name": "oldsite",
+  "full_name": "ctoriola/oldsite",
+  "private": false,
+  "fork": false,
+  "archived": false,
+  "description": "My first portfolio.",
+  "homepage": null,
+  "html_url": "https://github.com/ctoriola/oldsite",
+  "pushed_at": "@-300d",
+  "created_at": "@-700d",
+  "language": "HTML"
+ },
+ "/repos/ctoriola/someones-lib": {
+  "name": "someones-lib",
+  "full_name": "ctoriola/someones-lib",
+  "private": false,
+  "fork": true,
+  "archived": false,
+  "description": "A fork",
+  "homepage": null,
+  "html_url": "https://github.com/ctoriola/someones-lib",
+  "pushed_at": "@-1d",
+  "created_at": "@-5d",
+  "language": "JavaScript"
+ },
+ "/repos/ctoriola/portfolioupgrade": {
+  "name": "portfolioupgrade",
+  "full_name": "ctoriola/portfolioupgrade",
+  "private": false,
+  "fork": false,
+  "archived": false,
+  "description": null,
+  "homepage": null,
+  "html_url": "https://github.com/ctoriola/portfolioupgrade",
+  "pushed_at": "@-1h",
+  "created_at": "@-50d",
+  "language": "JavaScript"
+ },
+ "/repos/ctoriola/ctoriola": {
+  "name": "ctoriola",
+  "full_name": "ctoriola/ctoriola",
+  "private": false,
+  "fork": false,
+  "archived": false,
+  "description": "Config files for my GitHub profile.",
+  "homepage": null,
+  "html_url": "https://github.com/ctoriola/ctoriola",
+  "pushed_at": "@-20d",
+  "created_at": "@-900d",
+  "language": ""
+ },
+ "/repos/ctoriola/tidepool/readme": "# Tidepool\n\nShared savings circles for friends and family: everyone chips in, everyone gets a turn, and the app keeps the receipts.\n\n## Roadmap\n\n- [x] Sign in with phone number\n- [x] Create a circle and invite friends\n- [x] Contribution schedule\n- [ ] Paystack payments and webhooks\n- [ ] Payout reminders by SMS\n- [ ] Dispute flow\n- [ ] Public launch\n",
+ "/repos/ctoriola/tidepool/commits": [
+  {
+   "sha": "tidepoo0f00d",
+   "commit": {
+    "message": "Verify Paystack webhook signatures",
+    "committer": {
+     "date": "@-2h"
+    }
+   }
+  },
+  {
+   "sha": "tidepoo1f00d",
+   "commit": {
+    "message": "Add payout order shuffle",
+    "committer": {
+     "date": "@-1d"
+    }
+   }
+  },
+  {
+   "sha": "tidepoo2f00d",
+   "commit": {
+    "message": "Contribution schedule: handle missed weeks",
+    "committer": {
+     "date": "@-2d"
+    }
+   }
+  },
+  {
+   "sha": "tidepoo3f00d",
+   "commit": {
+    "message": "Invite friends by link",
+    "committer": {
+     "date": "@-4d"
+    }
+   }
+  },
+  {
+   "sha": "tidepoo4f00d",
+   "commit": {
+    "message": "Circle dashboard layout",
+    "committer": {
+     "date": "@-6d"
+    }
+   }
+  },
+  {
+   "sha": "tidepoo5f00d",
+   "commit": {
+    "message": "Phone sign-in with OTP",
+    "committer": {
+     "date": "@-12d"
+    }
+   }
+  },
+  {
+   "sha": "tidepoo6f00d",
+   "commit": {
+    "message": "Set up Supabase schema",
+    "committer": {
+     "date": "@-20d"
+    }
+   }
+  },
+  {
+   "sha": "tidepoo7f00d",
+   "commit": {
+    "message": "Design tokens and type scale",
+    "committer": {
+     "date": "@-30d"
+    }
+   }
+  },
+  {
+   "sha": "tidepoo8f00d",
+   "commit": {
+    "message": "First commit",
+    "committer": {
+     "date": "@-58d"
+    }
+   }
+  }
+ ],
+ "/repos/ctoriola/tidepool/languages": {
+  "TypeScript": 52000,
+  "CSS": 8000,
+  "PLpgSQL": 1200
+ },
+ "/repos/ctoriola/lanternbox/readme": "This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).\n\n## Getting Started\n\nFirst, run the development server:\n",
+ "/repos/ctoriola/lanternbox/commits": [
+  {
+   "sha": "lantern0f00d",
+   "commit": {
+    "message": "Story reader: page turns",
+    "committer": {
+     "date": "@-9d"
+    }
+   }
+  },
+  {
+   "sha": "lantern1f00d",
+   "commit": {
+    "message": "Library grid",
+    "committer": {
+     "date": "@-15d"
+    }
+   }
+  },
+  {
+   "sha": "lantern2f00d",
+   "commit": {
+    "message": "Audio narration player",
+    "committer": {
+     "date": "@-22d"
+    }
+   }
+  },
+  {
+   "sha": "lantern3f00d",
+   "commit": {
+    "message": "Init",
+    "committer": {
+     "date": "@-40d"
+    }
+   }
+  }
+ ],
+ "/repos/ctoriola/lanternbox/languages": {
+  "JavaScript": 30000,
+  "CSS": 4000
+ },
+ "/repos/ctoriola/papertrail/readme": "# Papertrail\n\nTurn photos of receipts into tidy monthly expense reports, with categories and a CSV export.\n\nIt reads the total, the date and the shop, groups them by month, and exports to CSV or PDF. It reads the total, the date and the shop, groups them by month, and exports to CSV or PDF. It reads the total, the date and the shop, groups them by month, and exports to CSV or PDF. It reads the total, the date and the shop, groups them by month, and exports to CSV or PDF. It reads the total, the date and the shop, groups them by month, and exports to CSV or PDF. It reads the total, the date and the shop, groups them by month, and exports to CSV or PDF. It reads the total, the date and the shop, groups them by month, and exports to CSV or PDF. It reads the total, the date and the shop, groups them by month, and exports to CSV or PDF. It reads the total, the date and the shop, groups them by month, and exports to CSV or PDF. It reads the total, the date and the shop, groups them by month, and exports to CSV or PDF. It reads the total, the date and the shop, groups them by month, and exports to CSV or PDF. It reads the total, the date and the shop, groups them by month, and exports to CSV or PDF. ",
+ "/repos/ctoriola/papertrail/commits": [],
+ "/repos/ctoriola/papertrail/languages": {
+  "Python": 40000,
+  "HTML": 6000
+ }
+}

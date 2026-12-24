@@ -19,7 +19,9 @@ export const config = {
   },
   resendKey: env("RESEND_API_KEY"),
   emailFrom: env("EMAIL_FROM", "Backstage <hello@charlestoriola.com>"),
-  github: { token: env("GITHUB_TOKEN"), repo: env("GITHUB_REPO"), branch: env("GITHUB_BRANCH") },
+  github: { token: env("GITHUB_TOKEN"), repo: env("GITHUB_REPO"), branch: env("GITHUB_BRANCH"),
+    // optional, read-only, all repos: lets Launchpad see private repos too
+    readToken: env("GITHUB_READ_TOKEN") },
   githubDriver: env("GITHUB_DRIVER", "github"),
   cronSecret: env("CRON_SECRET"),
   // "memory" and "console" are for local development and tests only

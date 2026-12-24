@@ -288,9 +288,9 @@ function fakeGitHub(files) {
   repo.otherCommit = (path, content) => { const t = id("t"); trees[t] = { ...trees[commits[repo.head].tree], [path]: content }; const c = id("c"); commits[c] = { tree: t, parents: [repo.head], message: "other" }; repo.head = c; };
   return repo;
 }
-const siteFiles = () => Object.fromEntries(["data/status.json", "data/clients.json", "data/testimonials.json", "about.html", "index.html", "llms.txt"].map((f) => [f, fs.readFileSync(f, "utf8")]));
-async function withGitHub(fn) {
-  const repo = fakeGitHub(siteFiles());
+const siteFiles = () => Object.fromEntries(["data/status.json", "data/clients.json", "data/testimonials.json", "data/spotlight.json", "about.html", "index.html", "llms.txt"].map((f) => [f, fs.readFileSync(f, "utf8")]));
+async function withGitHub(fn, files = siteFiles()) {
+  const repo = fakeGitHub(files);
   const realFetch = globalThis.fetch;
   Object.assign(config.github, { token: "t", repo: "o/r", branch: "main" });
   globalThis.fetch = repo.fetch;
@@ -478,6 +478,7 @@ test("image check reads real sizes and refuses look-alikes", () => {
 // ---------------------------------------------------------------- kind words
 const kindLib = await import("../api/_lib/kind.js");
 const jpeg = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCABAAEABAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AJ//2Q==", "base64");
+const noWordsYet = () => { const f = siteFiles(); f["data/testimonials.json"] = "[]\n"; f["index.html"] = replaceBlock(f["index.html"], "testimonials", ""); return f; };
 const words = (extra = {}) => ({ quote: "Our proposals finally look like the company we are.", name: "Ada Obi", role: "Marketing lead", company: "FIPCO", showName: true, consent: true, elapsed: 20000, ...extra });
 async function newLink(name = "Ada Obi", company = "FIPCO") {
   const r = await call("kind.invite", { name, company }, { cookie: signedIn() });
@@ -486,6 +487,7 @@ async function newLink(name = "Ada Obi", company = "FIPCO") {
 }
 
 test("kind words: a client's link opens once, the words wait privately, and Charles hears about it", async () => {
+  const liveBefore = fs.readFileSync("data/testimonials.json", "utf8");
   const { t, link } = await newLink();
   assert.match(link, /^https:\/\/www\.charlestoriola\.com\/kind-words\?t=[\w-]{32}$/);
   // only a hash of the token is stored
@@ -507,7 +509,7 @@ test("kind words: a client's link opens once, the words wait privately, and Char
   assert.equal(l.data.invites[0].state, "used");
   assert.equal((await call("desk.summary", {}, { cookie: signedIn() })).data.pending, 1);
   // nothing public changed
-  assert.equal(JSON.parse(fs.readFileSync("data/testimonials.json", "utf8")).length, 0);
+  assert.equal(fs.readFileSync("data/testimonials.json", "utf8"), liveBefore);
 });
 
 test("kind words: approve, edit, take off and bin, each one commit touching only the slot", async () => {
@@ -554,7 +556,7 @@ test("kind words: approve, edit, take off and bin, each one commit touching only
     await call("kind.add", { ...words({ name: "Tunde" }) }, c);
     const id2 = (await call("kind.list", {}, c)).data.words.find((x) => x.name === "Tunde").id;
     await call("kind.hide", { id: id2 }, c); assert.equal(repo.patches, before);
-  });
+  }, noWordsYet());
 });
 
 test("kind words: someone who'd rather not be named appears as A client, without their photo", async () => {
@@ -568,7 +570,7 @@ test("kind words: someone who'd rather not be named appears as A client, without
     assert.ok(!repo.file("index.html").includes("/kind-words/"), "no photo in the page");
     assert.match(readBlock(repo.file("index.html"), "testimonials"), /<b>A client<\/b><small>Marketing lead, FIPCO<\/small>/);
     assert.ok(!repo.file("index.html").includes("Ada Obi"));
-  });
+  }, noWordsYet());
 });
 
 test("kind words: the form refuses bad links, bots and bad input", async () => {
@@ -703,4 +705,167 @@ test("mailbox: the form works without JavaScript too", async () => {
 
 test("mailbox admin actions need a session", async () => {
   for (const a of ["mail.list", "mail.flag", "mail.remove", "mail.restore", "mail.bin"]) assert.equal((await call(a, { id: "x" })).status, 401, a);
+});
+
+// ---------------------------------------------------------------- Launchpad and the Spotlight
+const R = await import("../api/_lib/repos.js");
+const spotLib = await import("../api/_lib/spotlight.js");
+// the fixture's repos, served as GitHub would for owner "o" (dates like "@-2d" are relative to now)
+const repoFixture = () => JSON.parse(fs.readFileSync("tests/fixtures/repos.json", "utf8").replaceAll("ctoriola/", "o/"),
+  (_k, v) => (typeof v === "string" && /^@-\d+[dh]$/.test(v) ? new Date(Date.now() - parseInt(v.slice(2), 10) * (v.endsWith("d") ? 864e5 : 36e5)).toISOString() : v));
+async function withRepos(fn) {
+  await withGitHub(async (repo) => {
+    const fx = repoFixture(), site = repo.fetch;
+    fx["/users/o/repos"] = fx["/users/o/repos"].filter((r) => !["portfolioupgrade", "ctoriola"].includes(r.name));
+    repo.githubReads = 0;
+    globalThis.fetch = async (url, init) => {
+      const p = new URL(url).pathname;
+      if (p.startsWith("/repos/o/r/")) return site(url, init);
+      if (!(p in fx)) return { ok: false, status: 404, json: async () => ({}) };
+      repo.githubReads++;
+      const v = fx[p];
+      return { ok: true, status: 200, json: async () => v, text: async () => String(v) };
+    };
+    await fn(repo);
+  });
+}
+const entry = (extra = {}) => ({ title: "Tidepool", pitch: "Shared savings circles for friends and family.", now: "Wiring up Paystack payments.", progress: 45,
+  next: [{ text: "Paystack webhooks" }, { text: "Contribution schedule", done: true }], stack: "TypeScript, Next.js", live: "https://tidepool-demo.vercel.app", ...extra });
+
+test("launchpad: the scan puts work in progress first, says why, and skips forks, archives and this site", async () => {
+  const saved = { driver: config.githubDriver, repo: config.github.repo };
+  Object.assign(config, { githubDriver: "local" }); config.github.repo = "ctoriola/portfolioupgrade";
+  try {
+    const out = await R.scan(Date.now(), "");
+    const names = out.repos.map((r) => r.name);
+    assert.deepEqual(names, ["tidepool", "lanternbox", "papertrail", "oldsite"]);
+    const [tide, lantern, paper, old] = out.repos;
+    assert.equal(tide.verdict, "building"); assert.ok(tide.score > lantern.score);
+    assert.match(tide.reasons.join(" · "), /3 of 7 checklist items done/);
+    assert.equal(tide.suggest.progress, 43);
+    assert.ok(tide.suggest.next.length <= 5 && tide.suggest.next.every((n) => !n.done || n.text));
+    assert.equal(tide.weeks.length, 12);
+    assert.match(lantern.reasons.join(" "), /starter template/);
+    assert.equal(paper.verdict, "finished");
+    assert.equal(old.verdict, "quiet"); assert.equal(old.light, true);
+    // a repo already shown in builds is marked and drops down
+    const again = await R.scan(Date.now(), '<a href="https://github.com/ctoriola/tidepool">');
+    assert.equal(again.repos.find((r) => r.name === "tidepool").inBuilds, true);
+  } finally { config.githubDriver = saved.driver; config.github.repo = saved.repo; }
+});
+
+test("launchpad: reading a README", () => {
+  const r = R.readReadme("# Tidepool\n\n![badge](x.svg)\n\nShared savings circles for friends and family, with receipts.\n\n## Roadmap\n- [x] Circles\n- [ ] Payments\n");
+  assert.equal(r.title, "Tidepool"); assert.match(r.pitch, /^Shared savings circles/);
+  assert.deepEqual(r.tasks, [{ text: "Circles", done: true }, { text: "Payments", done: false }]);
+  const starter = R.readReadme("This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`].");
+  assert.equal(starter.starter, true); assert.equal(starter.pitch, "");
+  assert.equal(R.readReadme("").present, false);
+});
+
+test("launchpad: launch writes one commit touching only the Spotlight, llms.txt and its data file", async () => {
+  await withRepos(async (repo) => {
+    const before = siteFiles();
+    const r = await call("launchpad.launch", { name: "tidepool", entry: entry() }, { cookie: signedIn() });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.equal(repo.patches, 1);
+    assert.equal(repo.commits[repo.head].message, "Backstage: Tidepool is in the Spotlight");
+    const s = JSON.parse(repo.file("data/spotlight.json"));
+    assert.equal(s.repo, "tidepool"); assert.equal(s.code, "https://github.com/o/tidepool"); assert.equal(s.commits.length, 5);
+    assert.equal(s.commits[0].msg, "Verify Paystack webhook signatures");
+    const home = repo.file("index.html");
+    assert.equal(readBlock(home, "spotlight"), render.renderSpotlight(s));
+    assert.match(home, /<h2 class="spot-title" id="spot-title">Tidepool<\/h2>/);
+    assert.match(home, /About 45% done/);
+    const strip = (h) => h.replace(/<!-- data:spotlight -->[\s\S]*?<!-- \/data:spotlight -->/, "").replace(/^Now building: .*\n/m, "");
+    assert.equal(strip(home), strip(before["index.html"]));
+    assert.equal(strip(repo.file("llms.txt")), strip(before["llms.txt"]));
+    assert.match(repo.file("llms.txt"), /^Availability: .*\nNow building: Tidepool\. Shared savings circles for friends and family\. About 45% done\. Code: https:\/\/github\.com\/o\/tidepool$/m);
+    for (const f of ["about.html", "data/status.json", "data/clients.json", "data/testimonials.json"]) assert.equal(repo.file(f), before[f], f);
+    // Backstage reads it back
+    const g = await call("launchpad.get", {}, { cookie: signedIn() });
+    assert.equal(g.data.spotlight.title, "Tidepool"); assert.equal(g.data.history[0].summary, "Tidepool in the Spotlight");
+    // an edit keeps the date it first went up; the same again changes nothing
+    await db().set("cache", "x", {});
+    const again = await call("launchpad.launch", { name: "tidepool", entry: entry() }, { cookie: signedIn() });
+    assert.equal(again.data.unchanged, true); assert.equal(repo.patches, 1);
+    // take it down: the section disappears and llms.txt loses its line
+    const down = await call("launchpad.clear", {}, { cookie: signedIn() });
+    assert.equal(down.status, 200); assert.equal(repo.patches, 2);
+    assert.equal(repo.commits[repo.head].message, "Backstage: Spotlight taken down");
+    assert.equal(readBlock(repo.file("index.html"), "spotlight"), "");
+    assert.equal(repo.file("llms.txt"), before["llms.txt"]);
+    assert.deepEqual(JSON.parse(repo.file("data/spotlight.json")), {});
+  });
+});
+
+test("launchpad: private repos keep their code and commit messages private when asked; input is checked", async () => {
+  await withRepos(async (repo) => {
+    const fx = repoFixture();
+    const r = await call("launchpad.launch", { name: "tidepool", entry: entry({ showCode: false, showCommits: false, live: "", progress: null }) }, { cookie: signedIn() });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    const s = JSON.parse(repo.file("data/spotlight.json"));
+    assert.equal(s.code, null); assert.deepEqual(s.commits, []); assert.equal(s.progress, null);
+    const block = readBlock(repo.file("index.html"), "spotlight");
+    assert.doesNotMatch(block, /github\.com|Paystack webhook signatures|spot-progress/);
+    assert.match(block, /Commits stay private on this one/);
+    assert.match(repo.file("llms.txt"), /^Now building: Tidepool\. Shared savings circles for friends and family\.\s?(Preview: .*)?$/m);
+    // the pulse respects it too
+    const p = await call("spotlight.pulse", {});
+    assert.equal(p.status, 200); assert.deepEqual(p.data.pulse.commits, []); assert.equal(p.data.pulse.weeks.length, 12);
+    assert.ok(fx);
+    // bad input
+    for (const [e, re] of [[{ title: "" }, /title/], [{ pitch: "short" }, /what it is/], [{ live: "http://x.com" }, /https/], [{ progress: 140 }, /0 to 100/],
+      [{ title: "x".repeat(61) }, /60/], [{ next: Array.from({ length: 6 }, (_, i) => ({ text: "n" + i })) }, /Up to 5/]]) {
+      const bad = await call("launchpad.launch", { name: "tidepool", entry: entry(e) }, { cookie: signedIn() });
+      assert.equal(bad.status, 400, JSON.stringify(e)); assert.match(bad.data.error, re);
+    }
+    const missing = await call("launchpad.launch", { name: "nope", entry: entry() }, { cookie: signedIn() });
+    assert.equal(missing.status, 404);
+  });
+});
+
+test("launchpad: everything escapes, and the preview is the real section", async () => {
+  const s = { repo: "x", title: "<b>Hi</b>", pitch: "A & B \"quoted\" <script>", now: "", progress: 30, next: [{ text: "<i>", done: false }], stack: ["C#"],
+    live: null, code: null, commits: [{ sha: "abc1234", msg: "<img src=x>", at: new Date().toISOString() }], weeks: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3], pushedAt: new Date().toISOString(), since: "2026-12-01" };
+  const html = render.renderSpotlight(s, Date.now());
+  assert.doesNotMatch(html, /<script>|<img src|<b>Hi|<i>&lt;|<\/?i>&lt;i&gt;<\/i>/);
+  assert.match(html, /<li><i><\/i>&lt;i&gt;<\/li>/);
+  assert.match(html, /&lt;b&gt;Hi&lt;\/b&gt;/);
+  assert.equal(render.renderSpotlight({}), "");
+  assert.equal(render.renderNowBuilding({}), "");
+  const r = await call("launchpad.preview", { entry: entry(), repo: { name: "tidepool", url: "https://github.com/o/tidepool", commits: s.commits, weeks: s.weeks, pushedAt: s.pushedAt } }, { cookie: signedIn() });
+  assert.equal(r.status, 200); assert.match(r.data.html, /^<section class="spotlight" id="now"/); assert.match(r.data.html, /code ↗|code<\/a>|>code/);
+});
+
+test("launchpad: llms.txt's Now building line (build_seo.py) matches the server's wording", () => {
+  const py = fs.readFileSync("scripts/build_seo.py", "utf8");
+  const fn = /^def _now_building\(s\):\n(?:    .*\n|\n)+?(?=\S)/m.exec(py)[0];
+  for (const s of [{}, { repo: "a", title: "A", pitch: "B is good.", progress: 40, code: "https://github.com/o/a" },
+    { repo: "a", title: "A", pitch: "B", progress: null, code: null, live: "https://a.vercel.app" }, { repo: "a", title: "A", pitch: "B", progress: 0, code: null, live: null }]) {
+    const out = execFileSync("python3", ["-c", "import json, re, sys\n" + fn + "\nsys.stdout.write(_now_building(json.loads(sys.argv[1])))", JSON.stringify(s)], { encoding: "utf8" });
+    assert.equal(out, render.renderNowBuilding(s) ? render.renderNowBuilding(s) + "\n" : "", JSON.stringify(s));
+  }
+});
+
+test("launchpad: the pulse is public, cached for ten minutes, and empty with no Spotlight", async () => {
+  await withRepos(async (repo) => {
+    const none = await call("spotlight.pulse", {});
+    assert.equal(none.status, 200); assert.equal(none.data.pulse, null);
+    await call("launchpad.launch", { name: "tidepool", entry: entry() }, { cookie: signedIn() });
+    await db().del("cache", "pulse");
+    const reads = repo.githubReads;
+    const a = await call("spotlight.pulse", {});
+    assert.equal(a.data.pulse.commits[0].sha.length, 7);
+    const used = repo.githubReads - reads;
+    await call("spotlight.pulse", {});
+    assert.equal(repo.githubReads - reads, used, "second pulse came from the cache");
+  });
+});
+
+test("launchpad admin actions need a session", async () => {
+  for (const a of ["launchpad.get", "launchpad.scan", "launchpad.repo", "launchpad.preview", "launchpad.launch", "launchpad.clear"]) {
+    const r = await call(a, { name: "tidepool" });
+    assert.equal(r.status, 401, a);
+  }
 });

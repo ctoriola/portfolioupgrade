@@ -10,6 +10,7 @@ import * as desk from "./_lib/actions/desk.js";
 import * as status from "./_lib/actions/status.js";
 import * as logos from "./_lib/actions/logos.js";
 import * as kind from "./_lib/actions/kind.js";
+import * as launchpad from "./_lib/actions/launchpad.js";
 import * as mail from "./_lib/actions/mail.js";
 
 // public: anyone may call; admin: needs a valid session
@@ -43,6 +44,13 @@ const ACTIONS = {
   "kind.remove": { run: kind.remove, access: "admin" },
   "kind.restore": { run: kind.restore, access: "admin" },
   "kind.bin": { run: kind.bin, access: "admin" },
+  "launchpad.get": { run: launchpad.get, access: "admin" },
+  "launchpad.scan": { run: launchpad.scan, access: "admin" },
+  "launchpad.repo": { run: launchpad.repo, access: "admin" },
+  "launchpad.preview": { run: launchpad.preview, access: "admin" },
+  "launchpad.launch": { run: launchpad.launch, access: "admin" },
+  "launchpad.clear": { run: launchpad.clear, access: "admin" },
+  "spotlight.pulse": { run: launchpad.pulse, access: "public" },
   // the contact form on the About page, and the Mailbox
   "mail.send": { run: mail.send, access: "public" },
   "mail.list": { run: mail.list, access: "admin" },
