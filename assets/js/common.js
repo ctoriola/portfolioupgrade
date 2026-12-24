@@ -577,8 +577,57 @@
 
   window.PX = { ICONS: ICONS, pixelSVG: pixelSVG, iconToDataURL: iconToDataURL, renderIcons: renderIcons };
 
+  // ---------- the tab icon: the pixel pen draws a C ----------
+  // Browsers don't play animated favicon files (except Firefox), so each frame
+  // is drawn on a small canvas and swapped in. Plays when the page opens and
+  // when you come back to the tab; otherwise it rests on the finished C
+  // (which is also /favicon.ico, for Safari and anything without JavaScript).
+  function setupFavicon() {
+    const N = 32, CX = 15.5, CY = 16, R = 9, W = 4, A0 = -48, SWEEP = 264, F = 30, D = 22, FRAME_MS = 50;
+    const c = document.createElement("canvas");
+    if (!c.getContext) return;
+    c.width = c.height = N;
+    const g = c.getContext("2d");
+    let link = document.querySelector('link[rel~="icon"]');
+    if (!link) { link = document.createElement("link"); link.rel = "icon"; document.head.appendChild(link); }
+    link.type = "image/png"; link.removeAttribute("sizes");
+    const at = function (t) { const a = (A0 - SWEEP * t) * Math.PI / 180; return [CX + R * Math.cos(a), CY + R * Math.sin(a)]; };
+    function frame(k) {
+      g.clearRect(0, 0, N, N);
+      g.fillStyle = "#dcdcdc"; g.fillRect(2, 0, N - 4, N); g.fillRect(0, 2, N, N - 4); g.fillRect(1, 1, N - 2, N - 2);
+      g.fillStyle = "#f4f4f4"; g.fillRect(2, 1, N - 4, N - 2); g.fillRect(1, 2, N - 2, N - 4);
+      const t = Math.min(1, k / (D - 1)), steps = Math.max(1, Math.round(160 * t));
+      g.fillStyle = PALETTE.b;
+      for (let i = 0; i <= steps; i++) { const p = at(t * i / steps); g.fillRect(Math.round(p[0] - W / 2), Math.round(p[1] - W / 2), W, W); }
+      let pen = null;
+      if (k < D) { const p = at(t); pen = [p[0] + 1, p[1] + 1]; }
+      else if (k < F - 1) { const p = at(1), u = (k - D + 1) / (F - D); pen = [p[0] + 1 + u * 16, p[1] + 1 - u * 20]; }
+      if (pen) {
+        const ox = Math.round(pen[0]) - 1, oy = Math.round(pen[1]) - 13; // the nib is at column 1, row 13
+        ICONS.pen.forEach(function (row, j) {
+          for (let i = 0; i < row.length; i++) { if (row[i] === ".") continue; g.fillStyle = row[i] === "#" ? "#111" : "#fff"; g.fillRect(ox + i, oy + j, 1, 1); }
+        });
+      }
+      link.href = c.toDataURL("image/png");
+    }
+    let timer = 0, k = 0;
+    function play() {
+      clearInterval(timer); k = 0;
+      timer = setInterval(function () { frame(k); if (++k >= F) clearInterval(timer); }, FRAME_MS);
+    }
+    frame(F - 1);
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let hiddenAt = document.hidden ? 0 : -1;
+    if (!document.hidden) play();
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) { clearInterval(timer); frame(F - 1); hiddenAt = Date.now(); return; }
+      if (hiddenAt === 0 || Date.now() - hiddenAt > 15000) play(); // opened in the background, or away a while
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     buildDock();
+    setupFavicon();
     renderIcons();
     setupCursors();
     setupClock();
