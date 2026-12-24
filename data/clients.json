@@ -21,13 +21,6 @@
     "h": 48
   },
   {
-    "name": "Granny Murray Schools",
-    "src": "/assets/img/clients/granny-murray-schools.webp",
-    "width": 120,
-    "height": 120,
-    "h": 58
-  },
-  {
     "name": "TOG (Temple of Glory)",
     "src": "/assets/img/clients/tog.webp",
     "width": 120,
@@ -64,9 +57,16 @@
   },
   {
     "name": "Hare & Grouse Gallery",
-    "src": "/assets/img/clients/hare-grouse-gallery-kujx6g.png",
+    "src": "/assets/img/clients/hare-grouse-gallery-bvfhiw.png",
     "width": 185,
     "height": 120,
     "h": 50
+  },
+  {
+    "name": "Granny Murray Schools",
+    "src": "/assets/img/clients/granny-murray-schools.webp",
+    "width": 120,
+    "height": 120,
+    "h": 58
   }
 ]
