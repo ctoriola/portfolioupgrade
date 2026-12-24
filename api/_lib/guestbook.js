@@ -2,7 +2,7 @@
 // A drawing arrives as strokes on a small grid (100 × 66 ink pixels, the site's
 // chunky pen), so nothing but numbers ever comes in. Signatures wait privately in
 // Firestore until Charles puts one up; then it's written into data/guestbook.json
-// and the guestbook slot on about.html, in one commit, like kind words.
+// and the guestbook slot on art.html (the Guestbook folder), in one commit, like kind words.
 import { HttpError } from "./config.js";
 import { db } from "./db.js";
 import { publish } from "./github.js";
@@ -52,7 +52,7 @@ let regions = null;
 try { regions = new Intl.DisplayNames(["en"], { type: "region" }); } catch { /* small ICU */ }
 export const placeLabel = (p) => (!p ? "" : p.city || (p.country && regions ? regions.of(p.country) : p.country) || "");
 
-// The wall on the About page: newest first. Each line draws itself in turn.
+// The wall in the art page's Guestbook folder: newest first.
 export function renderGuestbook(list) {
   const shown = list.slice(0, SHOWN);
   const cards = shown.map((g) => {
@@ -101,9 +101,9 @@ async function getOne(id) {
   return { id: String(id), ...g };
 }
 function publishList(change, message) {
-  return publish(["data/guestbook.json", "about.html"], (cur) => {
+  return publish(["data/guestbook.json", "art.html"], (cur) => {
     const next = change(JSON.parse(cur["data/guestbook.json"] || "[]")).sort((a, b) => b.at - a.at);
-    return { "data/guestbook.json": JSON.stringify(next) + "\n", "about.html": replaceBlock(cur["about.html"], "guestbook", renderGuestbook(next)) };
+    return { "data/guestbook.json": JSON.stringify(next) + "\n", "art.html": replaceBlock(cur["art.html"], "guestbook", renderGuestbook(next)) };
   }, message);
 }
 const who = (g) => (g.name ? g.name : "someone") + (placeLabel(g.place) ? " in " + placeLabel(g.place) : "");

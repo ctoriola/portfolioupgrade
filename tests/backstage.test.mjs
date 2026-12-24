@@ -288,7 +288,7 @@ function fakeGitHub(files) {
   repo.otherCommit = (path, content) => { const t = id("t"); trees[t] = { ...trees[commits[repo.head].tree], [path]: content }; const c = id("c"); commits[c] = { tree: t, parents: [repo.head], message: "other" }; repo.head = c; };
   return repo;
 }
-const siteFiles = () => Object.fromEntries(["data/status.json", "data/clients.json", "data/testimonials.json", "data/spotlight.json", "data/guestbook.json", "about.html", "index.html", "llms.txt"].map((f) => [f, fs.readFileSync(f, "utf8")]));
+const siteFiles = () => Object.fromEntries(["data/status.json", "data/clients.json", "data/testimonials.json", "data/spotlight.json", "data/guestbook.json", "about.html", "art.html", "index.html", "llms.txt"].map((f) => [f, fs.readFileSync(f, "utf8")]));
 async function withGitHub(fn, files = siteFiles()) {
   const repo = fakeGitHub(files);
   const realFetch = globalThis.fetch;
@@ -1175,6 +1175,15 @@ test("hardening: security headers on every page, and the home page's one inline 
   for (const f of ["tests/", "scripts/", "README.md", ".env.example", "firestore.rules"]) assert.ok(ignore.includes(f), f);
 });
 
+test("phones: touch scrolls natively, the home loop sleeps, and nothing blurs the page while scrolling", () => {
+  const home = fs.readFileSync("assets/js/home.js", "utf8");
+  assert.ok(!/addEventListener\("touch(start|move|end)"/.test(home), "home.js must not drive touch scrolling");
+  assert.match(home, /if \(\+\+still > 3\)/, "the scroll spring stops once it settles");
+  const css = fs.readFileSync("assets/css/style.css", "utf8");
+  assert.match(css, /@media \(hover: none\) \{\s*\.dock-fade \{[^}]*backdrop-filter: none/, "no frosted dock on touch screens");
+  assert.match(fs.readFileSync("assets/js/common.js", "utf8"), /matchMedia\("\(hover: none\)"\)\.matches \? 2 : 4/);
+});
+
 test("page transitions: every public page listens in <head> and holds its first paint until the dock exists", () => {
   const pages = execFileSync("git", ["ls-files", "*.html"], { encoding: "utf8" }).trim().split("\n")
     .filter((f) => !f.startsWith("scripts/") && !["backstage.html", "kind-words.html"].includes(f));
@@ -1239,7 +1248,7 @@ test("guestbook: drawings are numbers on the grid; bad ones, bots and rushers ar
   assert.equal((await call("desk.summary", {}, { cookie: signedIn() })).data.guests, 4);
 });
 
-test("guestbook: putting one up writes the wall into about.html; taking it down and binning", async () => {
+test("guestbook: putting one up writes it into the art page's Guestbook folder; taking it down and binning", async () => {
   await withGitHub(async (repo) => {
     await call("guest.sign", { elapsed: 5000, strokes: squiggle(20, 10).concat([[50, 50]]), name: "Tolu" }, visitor(IPHONE, "41.58.1.2", { "x-vercel-ip-city": "Abuja", "x-vercel-ip-country": "NG" }));
     const c = { cookie: signedIn() };
@@ -1249,23 +1258,25 @@ test("guestbook: putting one up writes the wall into about.html; taking it down 
     assert.equal(up.status, 200, JSON.stringify(up.data)); assert.ok(up.data.sha);
     const wall = JSON.parse(repo.file("data/guestbook.json"));
     assert.deepEqual(wall.map((x) => [x.id, x.name]), [[g.id, "Tolu"]]);
-    const about = repo.file("about.html");
+    const about = repo.file("art.html");
+    assert.ok(!repo.file("about.html").includes("gb-card"), "About keeps only the pad");
     assert.match(about, /<!-- data:guestbook --><div class="gb-wall" data-count="1"><figure class="gb-card"><svg viewBox="0 0 100 66"/);
     assert.match(about, /<path pathLength="1" style="--d:0\.00s;--t:[\d.]+s" d="M10 10l1 1l1 1l1 -2/);
     assert.match(about, /d="M50 50h0"/, "a single dot is still drawn");
     assert.match(about, /<b>Tolu<\/b> · Abuja <time datetime="\d{4}-\d\d-\d\d">/);
     const down = await call("guest.hide", { id: g.id }, c);
     assert.ok(down.data.sha);
-    assert.match(repo.file("about.html"), /<!-- data:guestbook --><div class="gb-wall" data-count="0"><\/div><!-- \/data:guestbook -->/);
+    assert.match(repo.file("art.html"), /<!-- data:guestbook --><div class="gb-wall" data-count="0"><\/div><!-- \/data:guestbook -->/);
     assert.equal((await db().get("guestbook", g.id)).status, "hidden");
     await call("guest.bin", { id: g.id }, c);
     assert.equal(await db().get("guestbook", g.id), null);
   });
 });
 
-test("guestbook: Backstage actions need a session; the wall is empty on the live page until one goes up", async () => {
+test("guestbook: Backstage actions need a session; the art page's wall matches data/guestbook.json", async () => {
   for (const a of ["guest.list", "guest.approve", "guest.hide", "guest.bin"]) assert.equal((await call(a, { id: "x" })).status, 401, a);
-  const about = fs.readFileSync("about.html", "utf8");
+  assert.ok(!fs.readFileSync("about.html", "utf8").includes("data:guestbook"), "the wall lives on the art page");
+  const about = fs.readFileSync("art.html", "utf8");
   assert.equal(about.match(/<!-- data:guestbook -->([\s\S]*?)<!-- \/data:guestbook -->/)[1], G.renderGuestbook(JSON.parse(fs.readFileSync("data/guestbook.json", "utf8"))));
 });
 
