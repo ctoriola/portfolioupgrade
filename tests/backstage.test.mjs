@@ -1187,6 +1187,8 @@ test("phones: touch scrolls natively, the home loop sleeps, and nothing blurs th
   const home = fs.readFileSync("assets/js/home.js", "utf8");
   assert.ok(!/addEventListener\("touch(start|move|end)"/.test(home), "home.js must not drive touch scrolling");
   assert.match(home, /if \(\+\+still > 3\)/, "the scroll spring stops once it settles");
+  assert.match(home, /Math\.abs\(e\.deltaX\) > Math\.abs\(e\.deltaY\)\) return;/, "weighted scroll leaves sideways swipes alone (the brand row)");
+  assert.match(home, /function brandRow\(\)/); assert.match(home, /brandRow\(\);/);
   const css = fs.readFileSync("assets/css/style.css", "utf8");
   assert.match(css, /@media \(hover: none\) \{\s*\.dock-fade \{[^}]*backdrop-filter: none/, "no frosted dock on touch screens");
   assert.match(fs.readFileSync("assets/js/common.js", "utf8"), /matchMedia\("\(hover: none\)"\)\.matches \? 2 : 4/);

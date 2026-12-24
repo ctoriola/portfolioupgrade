@@ -289,7 +289,8 @@
 
     // mouse wheel / trackpad
     window.addEventListener("wheel", function (e) {
-      if (e.ctrlKey || busy()) return;
+      if (e.ctrlKey || busy() || e.defaultPrevented) return;
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;   // sideways (trackpad): native, e.g. the brand row
       e.preventDefault();
       const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
       if (!wheeling) { target = current = window.scrollY; }
@@ -348,7 +349,67 @@
     wake();
   }
 
+  // =========================================================
+  // The brand row scrolls sideways: swipe on touch; on a laptop the
+  // wheel over it moves it sideways (then the page carries on once it
+  // reaches an end), trackpads swipe it, and the mouse can drag it.
+  // The edges fade where there are more logos to see.
+  // =========================================================
+  function brandRow() {
+    const row = document.querySelector(".clients-row");
+    if (!row) return;
+    const max = function () { return row.scrollWidth - row.clientWidth; };
+    function ends() {
+      const m = max();
+      row.classList.toggle("can-scroll", m > 2);
+      row.classList.toggle("at-start", row.scrollLeft < 2);
+      row.classList.toggle("at-end", row.scrollLeft > m - 2);
+    }
+    row.addEventListener("scroll", ends, { passive: true });
+    window.addEventListener("resize", ends);
+    window.addEventListener("load", ends);
+    if ("ResizeObserver" in window) new ResizeObserver(ends).observe(row);
+    // wheel: sideways until an end, then the page scrolls as usual
+    let goal = null, raf = 0;
+    function glide() {
+      raf = 0;
+      if (goal === null) return;                            // grabbed meanwhile
+      const before = row.scrollLeft, d = goal - before;
+      if (Math.abs(d) < 0.5) { row.scrollLeft = goal; goal = null; return; }
+      row.scrollLeft = before + d * 0.22;
+      if (Math.abs(row.scrollLeft - before) < 0.1) { goal = null; return; }   // can't go further (an end)
+      raf = requestAnimationFrame(glide);
+    }
+    row.addEventListener("wheel", function (e) {
+      if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;   // sideways already: native
+      const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY, from = goal === null ? row.scrollLeft : goal;
+      if ((d < 0 && row.scrollLeft <= 1 && from <= 1) || (d > 0 && row.scrollLeft >= max() - 1 && from >= max() - 1)) return;   // at an end: the page takes it
+      e.preventDefault();
+      goal = Math.max(0, Math.min(max(), from + d));
+      if (!raf) raf = requestAnimationFrame(glide);
+    }, { passive: false });
+    // mouse: grab and drag
+    let drag = null;
+    row.addEventListener("pointerdown", function (e) {
+      if (e.pointerType !== "mouse" || e.button !== 0 || max() <= 2) return;
+      drag = { x: e.clientX, left: row.scrollLeft, id: e.pointerId };
+      goal = null;
+    });
+    row.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      if (!row.classList.contains("dragging") && Math.abs(dx) > 4) { row.classList.add("dragging"); row.setPointerCapture(drag.id); }
+      if (row.classList.contains("dragging")) row.scrollLeft = drag.left - dx;
+    });
+    const stop = function () { drag = null; row.classList.remove("dragging"); };
+    row.addEventListener("pointerup", stop);
+    row.addEventListener("pointercancel", stop);
+    row.addEventListener("dragstart", function (e) { e.preventDefault(); });   // the logos themselves don't drag off
+    ends();
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
+    brandRow();
     words();
     intro();
     stack();
