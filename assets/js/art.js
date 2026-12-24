@@ -20,9 +20,9 @@
       ["/assets/img/photos/charles-palms.webp", "Palms", "Portrait"],
     ] },
     { id: "rejected", name: "Rejected logos", pos: [0.22, 0.05], square: true, note:
-      "Logos that didn't make the cut. Every brand goes through a few before the one that ships.", items: [
-      ["/assets/img/rejected/primetek-ssc-target.webp", "PrimeTEK Safety & Security", "Target mark"],
-      ["/assets/img/rejected/primetek-ssc-horse.webp", "PrimeTEK Safety & Security", "Knight mark"],
+      "Logos that didn't make the cut. Every brand goes through a few before the one that ships; tap one marked vs. what shipped to see them side by side.", items: [
+      ["/assets/img/rejected/primetek-ssc-target.webp", "PrimeTEK Safety & Security", "Target mark", null, null, "/assets/img/clients/primetek-ssc.webp"],
+      ["/assets/img/rejected/primetek-ssc-horse.webp", "PrimeTEK Safety & Security", "Knight mark", null, null, "/assets/img/clients/primetek-ssc.webp"],
       ["/assets/img/rejected/chrome-monogram.webp", "Chrome monogram", "Mirrored letters"],
       ["/assets/img/rejected/dml.webp", "Dynamic Manufacturers", "Wordmark"],
       ["/assets/img/rejected/idml.webp", "IDML", "Gear wordmark"],
@@ -34,7 +34,7 @@
       ["/assets/img/rejected/le-consulting-diamond.webp", "LE Consulting", "Diamond monogram"],
       ["/assets/img/rejected/zero.webp", "Zero", "Peak mark"],
       ["/assets/img/rejected/khavohd-ateliers.webp", "Khavohd Ateliers", "Pixel steps"],
-      ["/assets/img/rejected/elpanthomath.webp", "El-Panthomath", "Four quarters"],
+      ["/assets/img/rejected/elpanthomath.webp", "El-Panthomath", "Four quarters", null, null, "/assets/img/clients/el-pantomath-park-84nwxa.png"],
     ] },
     { id: "more", name: "More work", pos: [0.30, 0.05], note:
       'There\'s more where this came from: event films, livestream clips, decks and the rest. Email me at <a href="mailto:toriola333@gmail.com">toriola333@gmail.com</a> and I\'ll share what fits what you\'re building.' },
@@ -90,7 +90,7 @@
     let body = "";
     if (f.note) body += '<p class="note">' + f.note + "</p>";
     (f.items || []).forEach(function (it, i) {
-      body += '<figure><button type="button" data-i="' + i + '" aria-label="View ' + esc(it[1]) + '"><img src="' + it[0] + '" alt="' + esc(it[1]) + '" loading="lazy"></button>' +
+      body += '<figure' + (it[5] ? ' class="has-final"' : "") + '><button type="button" data-i="' + i + '" aria-label="View ' + esc(it[1]) + (it[5] ? ", and the logo that shipped" : "") + '"><img src="' + it[0] + '" alt="' + esc(it[1]) + '" loading="lazy">' + (it[5] ? '<span class="final-tag">vs. what shipped</span>' : "") + "</button>" +
         "<figcaption>" + (it[3] ? '<a class="link" href="' + it[3] + '" target="_blank" rel="noopener">' + it[1] + "</a>" : it[1]) + "<span>" + it[2] +
         (it[4] ? ' · <a href="' + it[4] + '">case study</a>' : "") + "</span></figcaption></figure>";
     });
@@ -109,7 +109,14 @@
     lb.className = "lightbox";
     lb.setAttribute("role", "dialog");
     lb.setAttribute("aria-label", it[1]);
-    lb.innerHTML = '<div><img src="' + it[0] + '" alt="' + esc(it[1]) + '"><p>' + it[1] + " · " + it[2] + " — click anywhere to close</p></div>";
+    if (it[5]) {
+      lb.classList.add("pair");
+      lb.innerHTML = '<div><div class="lb-pair">' +
+        '<figure><img src="' + it[0] + '" alt="' + esc(it[1]) + ", " + esc(it[2]) + ' (rejected)"><figcaption><s>' + esc(it[2]) + "</s> didn't make the cut</figcaption></figure>" +
+        '<span class="lb-vs" aria-hidden="true">vs.</span>' +
+        '<figure class="lb-final"><span><img src="' + it[5] + '" alt="' + esc(it[1]) + ', the logo that shipped"></span><figcaption>What shipped</figcaption></figure>' +
+        "</div><p>" + it[1] + " — click anywhere to close</p></div>";
+    } else lb.innerHTML = '<div><img src="' + it[0] + '" alt="' + esc(it[1]) + '"><p>' + it[1] + " · " + it[2] + " — click anywhere to close</p></div>";
     lb.addEventListener("click", function () { lb.remove(); });
     document.body.appendChild(lb);
   }

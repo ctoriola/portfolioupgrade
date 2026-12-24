@@ -1409,3 +1409,12 @@ test("doodle of the week: the most recently pinned doodle, hidden by the page af
   assert.match(fs.readFileSync("index.html", "utf8"), /\/assets\/js\/guestbook\.js\?v=/);
   assert.match(fs.readFileSync("assets/js/art.js", "utf8"), /location\.hash === "#doodle-wall"/, "See the whole wall opens the folder");
 });
+
+test("art: a rejected logo can open side by side with the one that shipped", () => {
+  const js = fs.readFileSync("assets/js/art.js", "utf8");
+  const finals = [...js.matchAll(/\["\/assets\/img\/rejected\/[^"]+", "[^"]+", "[^"]+", null, null, "([^"]+)"\]/g)].map((m) => m[1]);
+  assert.ok(finals.length >= 3, "PrimeTEK SSC (two concepts) and El-Pantomath");
+  for (const f of finals) assert.ok(fs.existsSync(f.slice(1)), f + " exists");
+  assert.match(js, /<span class="final-tag">vs\. what shipped<\/span>/);
+  assert.match(js, /lb\.classList\.add\("pair"\)/);
+});
