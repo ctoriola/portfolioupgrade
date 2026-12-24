@@ -16,6 +16,7 @@ import * as launchpad from "./_lib/actions/launchpad.js";
 import * as mail from "./_lib/actions/mail.js";
 import * as visits from "./_lib/actions/visits.js";
 import * as guestbook from "./_lib/actions/guestbook.js";
+import * as presence from "./_lib/presence.js";
 
 // public: anyone may call; admin: needs a valid session
 const ACTIONS = {
@@ -72,6 +73,7 @@ const ACTIONS = {
   "visit.hit": { run: visits.hit, access: "public", maxBody: 4 * 1024 },
   "visit.beat": { run: visits.beat, access: "public", maxBody: 1024 },
   "visit.goal": { run: visits.goal, access: "public", maxBody: 1024 },
+  "presence.sync": { run: presence.sync, access: "public", maxBody: 4 * 1024 },
   "visits.stats": { run: visits.stats, access: "admin" },
   "visits.live": { run: visits.live, access: "admin" },
   "security.get": { run: security.get, access: "admin" },

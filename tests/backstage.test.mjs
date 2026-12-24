@@ -1268,3 +1268,46 @@ test("guestbook: Backstage actions need a session; the wall is empty on the live
   const about = fs.readFileSync("about.html", "utf8");
   assert.equal(about.match(/<!-- data:guestbook -->([\s\S]*?)<!-- \/data:guestbook -->/)[1], G.renderGuestbook(JSON.parse(fs.readFileSync("data/guestbook.json", "utf8"))));
 });
+
+// ---------------------------------------------------------------- live presence
+const P = await import("../api/_lib/presence.js");
+test("presence: cursors are shared only with people on the same page, labelled by city; bots and yourself left out", async () => {
+  P._reset();
+  const now = Date.now();
+  const ctx = (ip, extra = {}, t = now, session = null) => ({ ...visitor(IPHONE, ip, extra), now: t, session });
+  const a = ctx("41.58.1.2"), b = ctx("102.89.3.3", { "x-vercel-ip-city": "Abuja" });
+  const moved = await P.sync({ p: "/studio", pts: [-120, 400, 0, -100, 420, 100], s: 300 }, a);
+  assert.deepEqual(moved.others, []); assert.equal(moved.wait, P.FAST, "just moved: check again soon");
+  const seen = await P.sync({ p: "/studio", pts: [] }, b);
+  assert.equal(seen.others.length, 1);
+  assert.deepEqual([seen.others[0].who, seen.others[0].pts, seen.others[0].me], ["lagos", [-120, 400, 0, -100, 420, 100], false]);
+  assert.match(seen.others[0].k, /^[0-9a-f]{6}$/);
+  assert.ok(!JSON.stringify(seen).includes("41.58") && !JSON.stringify(await db().list("presence")).includes("41.58"), "no IP address");
+  assert.equal((await P.sync({ p: "/about", pts: [] }, ctx("102.89.3.4"))).others.length, 0, "another page: nobody");
+  assert.equal((await P.sync({ p: "/studio", pts: [] }, ctx("41.58.1.2", {}, now + 2000))).others.length, 0, "you don't see yourself");
+  assert.equal((await P.sync({ p: "/studio", pts: [1, 2, 3] }, { ...visitor("Googlebot/2.1", "66.249.66.1"), now })).off, true);
+  // Charles, signed in to Backstage, is labelled as himself
+  await P.sync({ p: "/studio", pts: [0, 100, 0] }, ctx("81.2.69.160", {}, now, { e: "owner@example.com" }));
+  const two = await P.sync({ p: "/studio", pts: [] }, ctx("102.89.3.5", {}, now + 10));
+  assert.deepEqual(two.others.map((o) => [o.who, o.me]).sort(), [["charles", true], ["lagos", false]]);
+  // a batch more than 9 seconds old has gone
+  assert.equal((await P.sync({ p: "/studio", pts: [] }, ctx("102.89.3.6", {}, now + 10000))).others.length, 0);
+  assert.deepEqual(P.cleanPts([1, 2, "x"]), []); assert.deepEqual(P.cleanPts([99999, -5, 50]), [3000, 0, 50]);
+  assert.equal(P.cleanPts(Array(300).fill(1)).length, P.MAX_PTS * 3);
+  assert.equal(await P.cleanup(now + 2 * 3600e3), 2, "only people who moved have a record");
+});
+
+test("presence: one call every 1.5 s each, and it switches itself off past the daily budget", async () => {
+  P._reset();
+  const now = Date.now(), a = { ...visitor(IPHONE, "41.58.1.2"), now, session: null };
+  await P.sync({ p: "/", pts: [0, 10, 0] }, a);
+  await P.sync({ p: "/", pts: [5, 15, 0] }, { ...a, now: now + 500 });
+  assert.equal((await db().list("presence"))[0].pts[0], 0, "too soon: not saved");
+  // spend the day's budget
+  const day = (await import("../api/_lib/visits.js")).dayOf(now);
+  await db().set("limits", "presence-" + day, { count: P.BUDGET });
+  let off = null;
+  for (let i = 0; i < 25 && !off; i++) { const r = await P.sync({ p: "/", pts: [] }, { ...visitor(IPHONE, "10.0.0." + i), now: now + 2000 }); if (r.off) off = i; }
+  assert.ok(off !== null && off < 21, "off within one chunk of the budget");
+  assert.equal((await call("presence.sync", { p: "/", pts: [] }, visitor(IPHONE, "10.9.9.9"))).data.off, true, "the API says off too");
+});
