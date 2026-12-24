@@ -1371,3 +1371,24 @@ html.night .clients-row li:hover img { filter: invert(1) hue-rotate(180deg); opa
 @media (hover: none) {
   html.night .dock-fade { background: linear-gradient(to top, var(--bg) 18%, rgba(19,20,24,.85) 45%, rgba(19,20,24,0)); }
 }
+
+/* ---------- 404: "Fill the folder" ---------- */
+.nf { min-height: 100vh; display: grid; place-items: center; align-content: center; gap: 34px; text-align: center; padding: 60px 16px 140px; }
+.nf h1 { font-family: var(--f-serif); font-weight: 400; font-size: 34px; margin: 24px 0 8px; }
+.nf-head p { margin: 0; }
+.nf-game { width: min(440px, 100%); }
+.nf-pitch { margin: 0 0 14px; font-size: 14px; color: var(--ink-2); }
+.nf-stage { position: relative; height: 340px; border-radius: 18px; background: var(--surface); border: 1px solid var(--hair); overflow: hidden; }
+.nf-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; cursor: none; }
+.nf-stage canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--blue); border-radius: 18px; }
+.nf .nf-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; border: 0; font: inherit; font-size: 14.5px; cursor: pointer; }
+.nf .nf-play:hover { transform: translate(-50%, calc(-50% - 2px)); }
+.nf.playing .nf-play { display: none; }
+.nf.over .nf-play { top: auto; bottom: 74px; transform: translateX(-50%); }
+.nf.over .nf-play:hover { transform: translate(-50%, -2px); }
+.nf-say { min-height: 1.4em; margin: 12px 0 0; font-size: 13.5px; }
+.nf-keys { margin: 4px 0 0; font-size: 12.5px; }
+.nf.playing .nf-keys { visibility: hidden; }
+@media (max-width: 600px) { .nf { gap: 26px; padding-top: 40px; } .nf-stage { height: 320px; } .nf h1 { font-size: 28px; } }
+.nf-stage canvas { transition: opacity .3s; }
+.nf:not(.playing) .nf-stage canvas { opacity: .5; cursor: default; }

@@ -2,15 +2,27 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Not found — Charles Toriola</title><link rel="icon" href="/favicon.ico">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&family=Young+Serif&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/style.css?v=202612262100">
+<link rel="stylesheet" href="/assets/css/style.css?v=202612262200">
 <link rel="expect" href="#ready" blocking="render">
 <script src="/assets/js/arrive.js?v=202612262100"></script></head>
 <body data-page="">
-<main style="min-height:100vh;display:grid;place-items:center;text-align:center;padding:16px">
-  <div><span data-px="folder" data-scale="4"></span>
-  <h1 style="font-family:var(--f-serif);font-weight:400;font-size:34px;margin:24px 0 8px">This folder is empty.</h1>
-  <p class="dim">The page you're after isn't here. <a class="link" href="/">Back to builds</a></p></div>
+<main class="nf">
+  <div class="nf-head">
+    <span class="nf-icon" data-px="folder" data-scale="4"></span>
+    <h1>This folder is empty.</h1>
+    <p class="dim">The page you're after isn't here. <a class="link" href="/">Back to builds</a></p>
+  </div>
+  <div class="nf-game">
+    <p class="nf-pitch">Or fill it up while you're here: catch the files, dodge the bugs.</p>
+    <div class="nf-stage">
+      <canvas tabindex="0" role="img" aria-label="Fill the folder: slide the folder under the falling files. Mouse, finger or the arrow keys."></canvas>
+      <button class="btn-touch nf-play" type="button"><span data-px="folderOpen" data-scale="1.4"></span><span class="lbl">play</span></button>
+    </div>
+    <p class="nf-say dim" aria-live="polite"></p>
+    <p class="nf-keys dim">Mouse, finger or &larr; &rarr;. Miss three files, or catch a bug, and it's over.</p>
+  </div>
 </main>
 <script src="/assets/js/common.js?v=202612262100"></script><i id="ready" hidden></i>
 <script src="/assets/js/draw.js?v=202612262100"></script>
+<script src="/assets/js/lost.js?v=202612262200"></script>
 </body></html>

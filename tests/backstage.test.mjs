@@ -1376,3 +1376,16 @@ test("night mode: dims after dark in Abuja, before the first paint, and every pu
   const rules = css.split("\n").filter((l) => /^\.(project|kind-word|window|spot|case-stats|swatch|cf-|gb-tools|contact-sent)\b/.test(l));
   for (const l of rules) assert.doesNotMatch(l, /background: #fff\b/, l.slice(0, 60));
 });
+
+test("404: the empty folder is a game (fill the folder), with no inline styles or scripts", () => {
+  const page = fs.readFileSync("404.html", "utf8"), js = fs.readFileSync("assets/js/lost.js", "utf8");
+  assert.match(page, /<main class="nf">/);
+  assert.match(page, /<canvas tabindex="0" role="img" aria-label="Fill the folder/);
+  assert.match(page, /\/assets\/js\/lost\.js\?v=/);
+  assert.doesNotMatch(page, /style="/, "styles live in style.css");
+  assert.doesNotMatch(page, /<script>(?!<\/script>)/, "no inline scripts");
+  assert.match(js, /const BEST = "ct-404-best"/, "the best score stays in this browser");
+  assert.match(js, /This folder has " \+ files \+ "\."/);
+  assert.match(js, /touch-action|setPointerCapture/);
+  assert.match(js, /visibilitychange/, "pauses in a hidden tab");
+});
