@@ -1026,7 +1026,7 @@
           if (!r || r.off) { off = true; return; }
           (r.others || []).forEach(take);
           let wait = r.wait || 12000;
-          if (Date.now() - moved < 15000) wait = Math.min(wait, 3000);
+          if (Date.now() - moved < 15000) wait = Math.min(wait, 3000 * (r.slow || 1));   // slow: the day's budget is half spent
           else if (Date.now() - moved > 300000 && !Object.keys(tracks).length) wait = 30000; // quiet for 5 minutes
           setTimeout(sync, wait);
         });
