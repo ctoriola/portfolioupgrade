@@ -43,6 +43,7 @@ Backstage (private admin at `/backstage`)
 - `data/*.json`: published content (status, client logos, testimonials). Pages hold it between `<!-- data:NAME -->` markers; Backstage rewrites only what's inside them and commits the change
 - Apps: Status (`api/_lib/status.js`, plus `api/cron.js`, a daily job that ends bookings and breaks), Logo wall (`api/_lib/logos.js`) and Kind words (`api/_lib/kind.js`)
 - `kind-words.html`, `assets/js/kind-words.js`: the testimonial form a client opens from their private, single-use invite link; submissions wait privately until approved in Backstage
+- Mailbox (`api/_lib/mail.js`): the contact form on the About page sends through `/api/rpc` with JavaScript, or posts to `api/contact.js` without it (landing on `message-sent.html`); messages are kept in Firestore with an email alert
 - `firestore.rules`: denies all direct access; only the server touches the private data
 - Settings live in Vercel's environment variables (names in `.env.example`, never values in the repo)
 
