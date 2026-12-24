@@ -10,15 +10,18 @@ import datetime, html, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seo_meta import BASE, PERSON, SERVICE, WEBSITE, PERSON_ID, SERVICE_ID, WEBSITE_ID, ROLES, jsonld
 
-OG = BASE + "/assets/img/og.jpg"
+# share cards, made by scripts/build_cards.cjs
+CARD = BASE + "/assets/img/cards/%s.jpg"
 
 PAGES = {
     "index.html": dict(
+        card="home",
         path="/", og_type="profile",
         title="Charles Toriola — Design Engineer & Full Stack Developer, Abuja",
         desc="Charles Toriola is a design engineer and creative lead in Abuja, Nigeria: full stack web apps, brand identity, event films and live production, designed and built by one person.",
         graph=[WEBSITE, PERSON, SERVICE]),
     "studio.html": dict(
+        card="studio",
         path="/studio", og_type="website",
         title="Studio — Graphic Design & Video in Abuja | Charles Toriola",
         desc="Brand overhauls, posters, event films and livestream production by Charles Toriola, a graphic designer, videographer and multimedia specialist in Abuja, Nigeria.",
@@ -27,6 +30,7 @@ PAGES = {
                 "isPartOf": {"@id": WEBSITE_ID}, "about": {"@id": SERVICE_ID}, "author": {"@id": PERSON_ID}},
                SERVICE, PERSON]),
     "about.html": dict(
+        card="about",
         path="/about", og_type="profile",
         title="About Charles Toriola — Design Engineer & Creative Lead in Abuja",
         desc="Charles Toriola is a design engineer and creative lead in Abuja: Computer Science grad, former PHP developer, now Creative Lead at PrimeTEK Group, and available for freelance development, design, video and multimedia work.",
@@ -34,6 +38,7 @@ PAGES = {
                 "name": "About Charles Toriola", "isPartOf": {"@id": WEBSITE_ID}, "mainEntity": {"@id": PERSON_ID}},
                PERSON]),
     "art.html": dict(
+        card="art",
         path="/art", og_type="website",
         title="Art — Posters, Portraits & Experiments | Charles Toriola, Abuja",
         desc="Posters, portraits and experimental photo and video work by Charles Toriola, a design engineer in Abuja, laid out like a desktop.",
@@ -59,7 +64,10 @@ def head_block(p):
         '<meta property="og:title" content="%s">' % e(p["title"]),
         '<meta property="og:description" content="%s">' % e(p["desc"]),
         '<meta property="og:url" content="%s">' % url,
-        '<meta property="og:image" content="%s">' % OG,
+        '<meta property="og:image" content="%s">' % (CARD % p["card"]),
+        '<meta property="og:image:width" content="1200">',
+        '<meta property="og:image:height" content="630">',
+        '<meta property="og:image:alt" content="%s">' % e(p["title"]),
         '<meta property="og:locale" content="en_NG">',
         '<meta name="twitter:card" content="summary_large_image">',
     ]) + "\n"
