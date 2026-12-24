@@ -1283,6 +1283,23 @@ test("guestbook: putting one up writes it into the art page's Guestbook folder; 
   });
 });
 
+test("guestbook: a drawing sent from a page with the dock's pen keeps its page, on the wall and in Backstage", async () => {
+  await withGitHub(async (repo) => {
+    const who = visitor(IPHONE, "41.58.1.9", { "x-vercel-ip-city": "Lagos", "x-vercel-ip-country": "NG" });
+    assert.equal((await call("guest.sign", { elapsed: 5000, strokes: squiggle(), on: "/work/fipco" }, who)).status, 200);
+    assert.equal((await call("guest.sign", { elapsed: 5000, strokes: squiggle(), on: "javascript:alert(1)" }, who)).status, 200);
+    const c = { cookie: signedIn() };
+    const rows = (await call("guest.list", {}, c)).data.guests;
+    assert.deepEqual(rows.map((g) => g.on).sort(), ["/work/fipco", null], "a junk page is dropped, the drawing kept");
+    const g = rows.find((x) => x.on);
+    await call("guest.approve", { id: g.id }, c);
+    assert.equal(JSON.parse(repo.file("data/guestbook.json"))[0].on, "/work/fipco");
+    assert.match(repo.file("art.html"), /<b>Someone<\/b> · Lagos <span class="gb-on">on \/work\/fipco<\/span> <time/);
+  });
+  const draw = fs.readFileSync("assets/js/draw.js", "utf8");
+  assert.match(draw, /action: "guest\.sign"/); assert.match(draw, /on: PAGE/);
+});
+
 test("guestbook: Backstage actions need a session; the art page's wall matches data/guestbook.json", async () => {
   for (const a of ["guest.list", "guest.approve", "guest.hide", "guest.bin"]) assert.equal((await call(a, { id: "x" })).status, 401, a);
   assert.ok(!fs.readFileSync("about.html", "utf8").includes("data:guestbook"), "the wall lives on the art page");

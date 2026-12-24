@@ -67,6 +67,35 @@ body.drawing { -webkit-user-select: none; user-select: none; }
   transition: transform .35s var(--ease), opacity .25s;
 }
 body.drawing .ink-bar { transform: translate(-50%, 0); opacity: 1; }
+.ink-bar button:disabled { opacity: .4; cursor: default !important; background: none; }
+/* send to guestbook: a small sheet under the ink bar */
+.ink-send {
+  position: fixed; left: 50%; top: 70px; z-index: 66; transform: translateX(-50%);
+  width: min(360px, calc(100vw - 24px)); max-height: calc(100vh - 70px - var(--nav-h)); overflow: auto;
+  padding: 16px; border-radius: 16px; background: var(--bg);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.07), 0 24px 60px -24px rgba(0,0,0,.45);
+  animation: ink-send-in .3s var(--ease);
+  -webkit-user-select: text; user-select: text; cursor: auto;
+}
+.ink-send[hidden] { display: none; }
+.ink-send * { cursor: auto; }
+.ink-send button, .ink-send a, .ink-send label { cursor: pointer !important; }
+@keyframes ink-send-in { from { opacity: 0; transform: translate(-50%, -10px); } }
+.ink-send-form { display: grid; gap: 12px; }
+.ink-send-form[hidden], .ink-send-done[hidden] { display: none; }
+.ink-send-title { margin: 0; font-family: var(--f-serif); font-size: 20px; color: var(--ink); }
+.ink-send .gb-paper canvas { cursor: auto; }
+.ink-send .gb-place { padding: 0; align-self: auto; }
+.ink-send-fine { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.ink-send-acts { display: flex; align-items: center; gap: 8px; }
+.ink-send-acts .gb-cancel { margin: 0; }
+.ink-send-acts .btn-touch { margin: 0; border: 0; font: inherit; font-size: 14.5px; }
+.ink-send .cf-msg { margin: 0; font-size: 13px; color: #c0392b; min-height: 0; }
+.ink-send .cf-msg:empty { display: none; }
+.ink-send-form.sending .cf-msg { color: var(--muted); }
+.ink-send-form.sending .btn-touch { opacity: .6; cursor: progress; }
+.ink-send-done { outline: none; }
+.ink-send-done p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.5; color: var(--ink); }
 .ink-bar button {
   display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 11px;
   border-radius: 8px; font-size: 12.5px; color: var(--ink-2); cursor: pointer !important;
@@ -1019,6 +1048,7 @@ html.js .spot:not(.on) .spot-pen > span { opacity: 0; transform: translateX(-14p
 .gb-card path { fill: none; stroke: var(--blue); stroke-width: 2; stroke-linecap: square; stroke-linejoin: miter; }
 .gb-card figcaption { margin-top: 8px; font-size: 12.5px; color: var(--muted); display: flex; gap: 4px; flex-wrap: wrap; }
 .gb-card figcaption b { font-weight: 500; color: var(--ink); }
+.gb-card .gb-on { font-family: var(--f-mono); font-size: 11px; }
 .gb-card time { margin-left: auto; font-family: var(--f-mono); font-size: 11px; }
 /* with JavaScript each drawing is redrawn in ink pixels, stroke by stroke (guestbook.js) */
 .gb-card .gb-px { display: block; width: 100%; aspect-ratio: 100 / 66; image-rendering: pixelated; }

@@ -1,4 +1,5 @@
-// The guestbook: visitors sign the About page in pen.
+// The guestbook: visitors sign the About page in pen, or send what they drew on any page
+// with the dock's pen (then `on` says which page).
 // A drawing arrives as strokes on a small grid (100 × 66 ink pixels, the site's
 // chunky pen), so nothing but numbers ever comes in. Signatures wait privately in
 // Firestore until Charles puts one up; then it's written into data/guestbook.json
@@ -7,7 +8,7 @@ import { HttpError } from "./config.js";
 import { db } from "./db.js";
 import { publish } from "./github.js";
 import { replaceBlock } from "./markers.js";
-import { readPlace } from "./visits.js";
+import { readPlace, cleanPath } from "./visits.js";
 import { token } from "./crypto.js";
 
 export const W = 100, H = 66;                       // the grid
@@ -66,7 +67,7 @@ export function renderGuestbook(list) {
     const who = g.name ? esc(g.name) : "Someone";
     const where = placeLabel(g.place);
     return '<figure class="gb-card"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="A drawing by ' + who + '" shape-rendering="crispEdges">' + paths +
-      '</svg><figcaption><b>' + who + "</b>" + (where ? " · " + esc(where) : "") + ' <time datetime="' + new Date(g.at).toISOString().slice(0, 10) + '">' + MONTH.format(new Date(g.at)) + "</time></figcaption></figure>";
+      '</svg><figcaption><b>' + who + "</b>" + (where ? " · " + esc(where) : "") + (g.on ? ' <span class="gb-on">on ' + esc(g.on) + "</span>" : "") + ' <time datetime="' + new Date(g.at).toISOString().slice(0, 10) + '">' + MONTH.format(new Date(g.at)) + "</time></figcaption></figure>";
   }).join("");
   return '<div class="gb-wall" data-count="' + list.length + '">' + cards + "</div>";
 }
@@ -83,13 +84,14 @@ export async function sign(p, ctx, beforeSave = async () => {}) {
   if (waiting.length >= WAITING_MAX) throw new HttpError(429, "The guestbook has lots waiting to go up. Try again in a few days!");
   const place = p.showPlace === false ? null : (({ city, country }) => (city || country ? { city, country } : null))(readPlace(ctx.headers || {}));
   const id = ctx.now.toString(36) + token(6).replace(/[^a-zA-Z0-9]/g, "x");
-  await db().set("guestbook", id, { strokes, name: one(p.name, NAME_MAX), place, status: "pending", createdAt: ctx.now, approvedAt: null });
+  const on = cleanPath(p.on).slice(0, 60);   // drawn on a page with the dock's pen
+  await db().set("guestbook", id, { strokes, name: one(p.name, NAME_MAX), place, on: on || null, status: "pending", createdAt: ctx.now, approvedAt: null });
   return { ok: true };
 }
 
 // ---------------------------------------------------------------- Backstage
-const pub = (g) => ({ id: g.id, strokes: g.strokes, name: g.name, place: g.place, where: placeLabel(g.place), status: g.status, createdAt: g.createdAt, approvedAt: g.approvedAt || null });
-export const entryFor = (g) => ({ id: g.id, name: g.name, place: g.place, at: g.createdAt, strokes: g.strokes });
+const pub = (g) => ({ id: g.id, strokes: g.strokes, name: g.name, place: g.place, where: placeLabel(g.place), on: g.on || null, status: g.status, createdAt: g.createdAt, approvedAt: g.approvedAt || null });
+export const entryFor = (g) => ({ id: g.id, name: g.name, place: g.place, at: g.createdAt, strokes: g.strokes, ...(g.on ? { on: g.on } : {}) });
 
 export async function all() {
   const rows = await db().list("guestbook", { limit: 400 });
