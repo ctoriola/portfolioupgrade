@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seo_meta import BASE, PERSON_ID, jsonld
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
-V = "202612250500"
+V = "202612250700"
 DRAW_V = "202611061439"
 EXT = '<span data-px="ext" data-scale="1.2" data-ink="#2f5bff"></span>'
 
@@ -359,6 +359,8 @@ def page(c):
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Silkscreen&family=Young+Serif&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/css/style.css?v=%(v)s">
+<link rel="expect" href="#ready" blocking="render">
+<script src="/assets/js/arrive.js?v=%(v)s"></script>
 %(ld)s
 </head>
 <body data-page="studio" class="case-page">
@@ -390,7 +392,7 @@ def page(c):
   </nav>
 </main>
 
-<script src="/assets/js/common.js?v=%(v)s"></script>
+<script src="/assets/js/common.js?v=%(v)s"></script><i id="ready" hidden></i>
 <script src="/assets/js/draw.js?v=%(dv)s"></script>%(scenes_js)s
 </body>
 </html>

@@ -217,8 +217,10 @@
         });
       });
     }
-    if (document.body.classList.contains("intro-done")) setTimeout(go, 500);
-    else document.addEventListener("intro:done", function () { setTimeout(go, 350); }, { once: true });
+    // arriving from another page: wait until the page has slid in
+    const start = function (ms) { Promise.resolve(window.CTArrival).then(function () { setTimeout(go, window.CTArrival ? 150 : ms); }); };
+    if (document.body.classList.contains("intro-done")) start(500);
+    else document.addEventListener("intro:done", function () { start(350); }, { once: true });
   }
 
   // =========================================================
