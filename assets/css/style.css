@@ -269,7 +269,11 @@ body.intro-done .hero-figure .screen-glint { animation: glint 4s 0.2s ease-in-ou
 .js .hw:not(.landed):not(.flying) { visibility: hidden; animation: hw-safety 0s 9s forwards; }
 @keyframes hw-safety { to { visibility: visible; } }
 /* the cursors that carry them (and pull things into place as you scroll) */
-.pull-cursor { position: fixed; left: 0; top: 0; z-index: 70; pointer-events: none; will-change: transform; filter: drop-shadow(0 2px 2px rgba(0,0,0,.18)); }
+/* things waiting to be pulled in sit partly off the screen: never let that
+   widen the page (phones would otherwise zoom out to fit them) */
+main { overflow-x: clip; }
+.pull-layer { position: fixed; inset: 0; z-index: 70; pointer-events: none; overflow: hidden; }
+.pull-cursor { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; filter: drop-shadow(0 2px 2px rgba(0,0,0,.18)); }
 .pull-cursor svg { display: block; }
 
 /* reveal choreography */
@@ -1190,3 +1194,37 @@ html.js .spot:not(.on) .spot-pen > span { opacity: 0; transform: translateX(-14p
   .pick .pick-tip { display: none; }
   .pick:hover, .dock-home:hover, .dock-tool:hover { transform: none; }
 }
+
+/* ==========================================================
+   Page transitions (assets/js/arrive.js): the new page is dragged in by
+   cursors gripping its leading edge; the dock stays put.
+   ========================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+.dock { view-transition-name: dock; }
+.dock-fade { view-transition-name: dock-fade; }
+::view-transition { background: #e4e4e4; }
+::view-transition-old(root) { animation: vt-out .72s cubic-bezier(.65, 0, .25, 1) both; box-shadow: 0 30px 60px -30px rgba(0,0,0,.35); }
+::view-transition-new(root) { animation: vt-in .72s cubic-bezier(.65, 0, .25, 1) both; box-shadow: 0 30px 60px -30px rgba(0,0,0,.35); }
+.vt-back::view-transition-old(root) { animation-name: vt-out-back; }
+.vt-back::view-transition-new(root) { animation-name: vt-in-back; }
+::view-transition-group(vt-cursors), ::view-transition-old(vt-cursors), ::view-transition-new(vt-cursors) { animation: none; }
+/* two keyframes each, so both pages move in step (easing applies per segment) */
+@keyframes vt-out { from { transform: none; } to { transform: translateX(-100%) scale(.93) rotate(-1.2deg); } }
+@keyframes vt-in { from { transform: translateX(100%) scale(.93) rotate(1.2deg); } to { transform: none; } }
+@keyframes vt-out-back { from { transform: none; } to { transform: translateX(100%) scale(.93) rotate(1.2deg); } }
+@keyframes vt-in-back { from { transform: translateX(-100%) scale(.93) rotate(-1.2deg); } to { transform: none; } }
+.vt-cursors { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; view-transition-name: vt-cursors; }
+.vt-rail { position: absolute; inset: 0; transform: translateX(100%) scale(.93) rotate(1.2deg); }
+.is-back .vt-rail { transform: translateX(-100%) scale(.93) rotate(-1.2deg); }
+.vt-rail.go { animation: vt-in .72s cubic-bezier(.65, 0, .25, 1) both; }
+.is-back .vt-rail.go { animation-name: vt-in-back; }
+.vt-c { position: absolute; left: 4px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.2)); transition: transform .5s var(--d, 0ms) cubic-bezier(.5, 0, .75, 0), opacity .4s calc(var(--d, 0ms) + .1s); }
+.vt-c svg { display: block; transform: scale(.88); transition: transform .12s var(--d, 0ms); }
+.is-back .vt-c { left: auto; right: -20px; }
+/* landed: each lets go, then drifts off */
+.let-go .vt-c svg { transform: scale(1); }
+.let-go .vt-c { transform: translate(-70px, 40px); opacity: 0; }
+.is-back.let-go .vt-c { transform: translate(70px, 40px); }
+.vt-cursors.let-go .vt-rail { transform: none; }

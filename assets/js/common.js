@@ -605,7 +605,9 @@
     c.className = "pull-cursor";
     c.setAttribute("aria-hidden", "true");
     c.innerHTML = pixelSVG(ICONS.arrowCursor, 2, { palette: { "#": "#111" } });
-    document.body.appendChild(c);
+    let layer = document.querySelector(".pull-layer");
+    if (!layer) { layer = document.createElement("div"); layer.className = "pull-layer"; layer.setAttribute("aria-hidden", "true"); document.body.appendChild(layer); }
+    layer.appendChild(c);
     return c;
   }
   const put = function (c, x, y, s) { c.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) scale(" + s.toFixed(3) + ")"; };
@@ -831,8 +833,13 @@
     if (document.prerendering) document.addEventListener("prerenderingchange", start, { once: true }); else start();
   }
 
+  // The dock is built straight away (this script sits at the end of <body>),
+  // so it's there when a page transition captures the new page
+  let docked = false;
+  function dockOnce() { if (docked || !document.body) return; docked = true; buildDock(); renderIcons(document.querySelector(".dock")); }
+  dockOnce();
   document.addEventListener("DOMContentLoaded", function () {
-    buildDock();
+    dockOnce();
     setupFavicon();
     renderIcons();
     setupScrollPull();

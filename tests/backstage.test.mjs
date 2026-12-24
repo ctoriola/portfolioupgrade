@@ -1150,3 +1150,18 @@ test("hardening: security headers on every page, and the home page's one inline 
   const ignore = fs.readFileSync(".vercelignore", "utf8");
   for (const f of ["tests/", "scripts/", "README.md", ".env.example", "firestore.rules"]) assert.ok(ignore.includes(f), f);
 });
+
+test("page transitions: every public page listens in <head> and holds its first paint until the dock exists", () => {
+  const pages = execFileSync("git", ["ls-files", "*.html"], { encoding: "utf8" }).trim().split("\n")
+    .filter((f) => !f.startsWith("scripts/") && !["backstage.html", "kind-words.html"].includes(f));
+  for (const f of pages) {
+    const html = fs.readFileSync(f, "utf8"), head = html.split("</head>")[0];
+    assert.match(head, /<script src="\/assets\/js\/arrive\.js\?v=\d+"><\/script>/, f + " loads arrive.js in <head>");
+    assert.match(head, /<link rel="expect" href="#ready" blocking="render">/, f + " waits for #ready");
+    assert.match(html, /<script src="\/assets\/js\/common\.js\?v=\d+"><\/script><i id="ready" hidden><\/i>/, f + ": #ready comes straight after common.js");
+  }
+  const css = fs.readFileSync("assets/css/style.css", "utf8");
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*@view-transition \{ navigation: auto; \}/, "off with reduced motion");
+  // the cursor rail rests off screen, so its keyframes must say where they end
+  for (const k of ["vt-in", "vt-in-back"]) assert.match(css, new RegExp("@keyframes " + k + " \\{[^}]*\\}[^}]*to \\{ transform: none; \\}"), k);
+});
