@@ -578,6 +578,157 @@
   }
   window.CTTool = { set: setTool, get: function () { return tool; } };
 
+  // ---------- cursors that carry things into place ----------
+  // Pull.carry(el, opts): a pixel cursor flies in from opts.origin, grabs el
+  // (which starts opts.off away from where it belongs), drags it home, lets go
+  // and leaves for opts.back. Uses the separate `translate` and `rotate`
+  // properties, so it never fights an element's own transform.
+  const ease = {
+    inOut: function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; },
+    in: function (t) { return t * t * t; },
+    back: function (t) { const c = 1.25, c3 = c + 1; return 1 + c3 * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); },
+  };
+  const quad = function (a, c, b, t) { const u = 1 - t; return u * u * a + 2 * u * t * c + t * t * b; };
+  function tween(ms, fn) {
+    return new Promise(function (done) {
+      const t0 = performance.now();
+      (function step(now) {
+        const t = Math.min(1, (now - t0) / ms);
+        fn(t);
+        if (t < 1) requestAnimationFrame(step); else done();
+      })(t0);
+    });
+  }
+  const wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  function makeCursor() {
+    const c = document.createElement("span");
+    c.className = "pull-cursor";
+    c.setAttribute("aria-hidden", "true");
+    c.innerHTML = pixelSVG(ICONS.arrowCursor, 2, { palette: { "#": "#111" } });
+    document.body.appendChild(c);
+    return c;
+  }
+  const put = function (c, x, y, s) { c.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) scale(" + s.toFixed(3) + ")"; };
+  const restRotate = function (el) { const r = parseFloat(getComputedStyle(el).rotate); return isNaN(r) ? 0 : r; };
+
+  async function carry(el, o) {
+    const c = makeCursor();
+    const rest = o.rest != null ? o.rest : restRotate(el);
+    const off = o.off, grab = o.grab, rot0 = o.rot0 || 0;
+    // where el belongs right now (follows the page if it scrolls meanwhile)
+    let tx = off.x, ty = off.y;
+    const home = function () { const r = el.getBoundingClientRect(); return { x: r.left - tx, y: r.top - ty }; };
+    const set = function (x, y, rot, op) {
+      tx = x; ty = y;
+      el.style.translate = x.toFixed(1) + "px " + y.toFixed(1) + "px";
+      el.style.rotate = (rest + rot).toFixed(2) + "deg";
+      if (op != null) el.style.opacity = op.toFixed(3);
+    };
+    set(off.x, off.y, rot0, o.opacity0);
+    if (o.onStart) o.onStart();
+    const bend = o.bend == null ? 0.18 : o.bend;
+    // 1. out to the grab point
+    await tween(o.tIn || 520, function (t) {
+      const h = home(), gx = h.x + off.x + grab.x, gy = h.y + off.y + grab.y;
+      const cx = (o.origin.x + gx) / 2 + (gy - o.origin.y) * bend, cy = (o.origin.y + gy) / 2 - (gx - o.origin.x) * bend;
+      const e = ease.inOut(t);
+      put(c, quad(o.origin.x, cx, gx, e), quad(o.origin.y, cy, gy, e), o.grow ? 0.25 + 0.75 * Math.min(1, t * 2.2) : 1);
+    });
+    // 2. grab
+    await tween(110, function (t) { const h = home(); put(c, h.x + off.x + grab.x, h.y + off.y + grab.y, 1 - 0.14 * Math.sin(t * Math.PI / 2)); });
+    // 3. drag it home: overshoots a touch, tilting as it swings in
+    let lastX = off.x;
+    await tween(o.tDrag || 820, function (t) {
+      const e = ease.back(t), x = off.x * (1 - e), y = off.y * (1 - e);
+      const swing = Math.max(-6, Math.min(6, (x - lastX) * 0.35)); lastX = x;
+      set(x, y, rot0 * (1 - Math.min(1, t * 1.3)) - swing * (1 - t), o.opacity0 == null ? null : o.opacity0 + (1 - o.opacity0) * Math.min(1, t * 1.6));
+      const h = home(); put(c, h.x + x + grab.x, h.y + y + grab.y, 0.86);
+    });
+    el.style.translate = ""; el.style.rotate = ""; el.style.opacity = ""; tx = ty = 0;
+    if (o.onLand) o.onLand();
+    // 4. let go, and leave
+    const h0 = home(), sx = h0.x + grab.x, sy = h0.y + grab.y;
+    await tween(90, function (t) { put(c, sx, sy, 0.86 + 0.14 * t); });
+    const back = typeof o.back === "function" ? o.back() : o.back;
+    await tween(o.tOut || 460, function (t) {
+      const e = ease.in(t);
+      put(c, sx + (back.x - sx) * e + Math.sin(t * Math.PI) * 30 * (o.side || 1), sy + (back.y - sy) * e, o.shrink ? 1 - 0.75 * t : 1);
+    });
+    c.remove();
+  }
+  window.Pull = { carry: carry, wait: wait, tween: tween };
+
+  // As you scroll, cursors pull things into place, on every page. Things in
+  // view when the page opens are already in place; nothing moves with reduced
+  // motion, for automated browsers, or on the art desk (you drag things there).
+  const PULL = [
+    ".spot-head", ".spot-screen", ".spot-info", ".work-head", ".stack-more", ".kind-word", ".clients-kicker",
+    ".about-copy .chips", ".contact-form",
+    ".shelf-head", ".tiles .col", ".tiles .tile",
+    ".case-sec > h2", ".case-gallery figure", ".case-next",
+    "[data-pull]",
+  ].join(",");
+  function setupScrollPull() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.webdriver) return;
+    if (!("IntersectionObserver" in window) || !CSS.supports("translate", "1px")) return;
+    if (document.body.getAttribute("data-page") === "art" || /^\/(backstage|kind-words)/.test(location.pathname)) return;
+    const vh = window.innerHeight, vw = document.documentElement.clientWidth;
+    const els = Array.prototype.filter.call(document.querySelectorAll(PULL), function (el) {
+      if (el.closest(".hero, .dock, [data-no-pull]")) return false;
+      const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+      if (!r.width || r.height > vh * 0.8 || cs.position === "sticky" || cs.position === "fixed") return false;
+      return r.top > vh * 0.92 || r.left > vw * 0.96;   // not in view yet (below, or off to the right on the studio rail)
+    });
+    // only the outermost of nested matches moves
+    const list = els.filter(function (el) { return !els.some(function (o) { return o !== el && o.contains(el); }); });
+    if (!list.length) return;
+    const queue = []; let running = 0, lastStart = 0;
+    // no cursor to spare (or it scrolled away meanwhile): it slides home by itself
+    const snap = function (el) {
+      el.style.transition = "translate .45s var(--ease), rotate .45s var(--ease), opacity .45s";
+      el.style.translate = ""; el.style.rotate = ""; el.style.opacity = "";
+      setTimeout(function () { el.style.transition = ""; }, 500);
+    };
+    const inView = function (el) { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < vw; };
+    function pump() {
+      while (running < 4 && queue.length) {
+        const job = queue.shift(); running++;
+        const gap = Math.max(0, lastStart + 90 - performance.now()); lastStart = performance.now() + gap;
+        wait(gap).then(job).catch(function () {}).then(function () { running--; pump(); });
+      }
+    }
+    const io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        io.unobserve(en.target);
+        const el = en.target;
+        if (queue.length >= 6) { snap(el); return; }
+        queue.push(function () {
+          if (!inView(el)) { snap(el); return; }
+          const r = el.getBoundingClientRect();
+          const side = el._side;
+          const gy = Math.min(18, r.height * 0.3), gx = side < 0 ? Math.min(30, r.width * 0.2) : r.width - Math.min(44, r.width * 0.25);
+          const edgeX = side < 0 ? -34 : vw + 6;
+          return carry(el, {
+            off: el._off, grab: { x: gx, y: gy }, rot0: side * 3.5, rest: el._rest, opacity0: 0.35, side: side,
+            origin: { x: edgeX, y: r.top + (Math.random() - 0.3) * 160 },
+            back: function () { return { x: edgeX, y: el.getBoundingClientRect().top + 120 + Math.random() * 120 }; },
+            tIn: 380, tDrag: 640, tOut: 360, bend: 0.12 * side,
+          });
+        });
+        pump();
+      });
+    }, { rootMargin: "0px 0px -12% 0px" });
+    list.forEach(function (el) {
+      const r = el.getBoundingClientRect();
+      const side = r.left + r.width / 2 < vw / 2 ? -1 : 1;
+      const dx = side * Math.max(48, Math.min(130, vw * 0.09));
+      el._side = side; el._off = { x: dx, y: 26 }; el._rest = restRotate(el);
+      el.style.translate = dx + "px 26px"; el.style.rotate = (el._rest + side * 3.5) + "deg"; el.style.opacity = "0.35";
+      io.observe(el);
+    });
+  }
+
   // ---------- Abuja clock ----------
   function setupClock() {
     const els = document.querySelectorAll("[data-abuja-time]");
@@ -684,6 +835,7 @@
     buildDock();
     setupFavicon();
     renderIcons();
+    setupScrollPull();
     setupCursors();
     setupClock();
     setupVisits();

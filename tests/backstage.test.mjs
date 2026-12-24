@@ -478,7 +478,7 @@ test("image check reads real sizes and refuses look-alikes", () => {
 // ---------------------------------------------------------------- kind words
 const kindLib = await import("../api/_lib/kind.js");
 const jpeg = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCABAAEABAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AJ//2Q==", "base64");
-const noWordsYet = () => { const f = siteFiles(); f["data/testimonials.json"] = "[]\n"; f["index.html"] = replaceBlock(f["index.html"], "testimonials", ""); return f; };
+const noWordsYet = () => { const f = siteFiles(); f["data/testimonials.json"] = "[]\n"; f["index.html"] = replaceBlock(replaceBlock(f["index.html"], "testimonials", ""), "featured", ""); return f; };
 const words = (extra = {}) => ({ quote: "Our proposals finally look like the company we are.", name: "Ada Obi", role: "Marketing lead", company: "FIPCO", showName: true, consent: true, elapsed: 20000, ...extra });
 async function newLink(name = "Ada Obi", company = "FIPCO") {
   const r = await call("kind.invite", { name, company }, { cookie: signedIn() });
@@ -559,6 +559,50 @@ test("kind words: approve, edit, take off and bin, each one commit touching only
   }, noWordsYet());
 });
 
+test("kind words: featured ones float in the hero (4 at most), survive edits, and leave when taken off", async () => {
+  await withGitHub(async (repo) => {
+    const c = { cookie: signedIn() }, ids = [];
+    for (const n of ["Ada", "Bo", "Cy", "Di", "Ed"]) {
+      await call("kind.add", { ...words({ name: n, quote: n + " says: proper work, start to finish." }) }, c);
+      const id = (await call("kind.list", {}, c)).data.words.find((x) => x.name === n).id;
+      assert.equal((await call("kind.approve", { id }, c)).status, 200); ids.push(id);
+    }
+    // only live ones can be featured
+    await call("kind.add", { ...words({ name: "Pending Pat" }) }, c);
+    const pat = (await call("kind.list", {}, c)).data.words.find((x) => x.name === "Pending Pat").id;
+    assert.equal((await call("kind.feature", { id: pat, on: true }, c)).status, 400);
+    for (const id of ids.slice(0, 4)) assert.equal((await call("kind.feature", { id, on: true }, c)).status, 200);
+    const five = await call("kind.feature", { id: ids[4], on: true }, c);
+    assert.equal(five.status, 400); assert.match(five.data.error, /Four is the most/);
+    let list = JSON.parse(repo.file("data/testimonials.json"));
+    assert.equal(list.filter((x) => x.featured).length, 4);
+    let hero = readBlock(repo.file("index.html"), "featured");
+    assert.equal(hero, render.renderFeatured(list));
+    assert.equal((hero.match(/class="hw"/g) || []).length, 4);
+    assert.match(hero, /aria-hidden="true"/); assert.match(hero, /href="#kw-[^"]+" tabindex="-1"/);
+    // each links to its full version in the list
+    for (const m of hero.matchAll(/href="#(kw-[^"]+)"/g)) assert.ok(repo.file("index.html").includes('id="' + m[1] + '"'), m[1]);
+    assert.equal(repo.commits[repo.head].message, "Backstage: featured kind words from Di (FIPCO) on the home page");
+    assert.equal((await call("kind.list", {}, c)).data.words.filter((x) => x.featured).length, 4);
+    // an edit keeps it featured; unfeaturing frees a spot
+    await call("kind.edit", { id: ids[0], ...words({ name: "Ada", quote: "Ada, edited: still proper work." }) }, c);
+    list = JSON.parse(repo.file("data/testimonials.json"));
+    assert.equal(list.find((x) => x.id === ids[0]).featured, true);
+    assert.match(readBlock(repo.file("index.html"), "featured"), /Ada, edited/);
+    assert.equal((await call("kind.feature", { id: ids[1], on: false }, c)).status, 200);
+    assert.equal("featured" in JSON.parse(repo.file("data/testimonials.json")).find((x) => x.id === ids[1]), false);
+    assert.equal((await call("kind.feature", { id: ids[4], on: true }, c)).status, 200);
+    // taking one off the site takes it out of the hero too
+    await call("kind.hide", { id: ids[0] }, c);
+    assert.doesNotMatch(readBlock(repo.file("index.html"), "featured"), /Ada/);
+    assert.equal((await call("kind.list", {}, c)).data.words.find((x) => x.id === ids[0]).featured, false);
+    assert.equal((await call("kind.feature", { id: ids[0], on: true }, c)).status, 400);
+    // nothing featured: no hero cards at all
+    for (const id of ids) await call("kind.feature", { id, on: false }, c);
+    assert.equal(readBlock(repo.file("index.html"), "featured"), "");
+  }, noWordsYet());
+});
+
 test("kind words: someone who'd rather not be named appears as A client, without their photo", async () => {
   await withGitHub(async (repo) => {
     const { t } = await newLink();
@@ -609,7 +653,7 @@ test("kind words: two sends with one link at the same moment, only one gets in",
 });
 
 test("kind words admin actions need a session", async () => {
-  for (const a of ["kind.list", "kind.invite", "kind.revoke", "kind.add", "kind.approve", "kind.edit", "kind.hide", "kind.remove", "kind.restore", "kind.bin"])
+  for (const a of ["kind.list", "kind.invite", "kind.revoke", "kind.add", "kind.approve", "kind.edit", "kind.hide", "kind.remove", "kind.restore", "kind.bin", "kind.feature"])
     assert.equal((await call(a, { id: "x", name: "x" })).status, 401, a);
 });
 

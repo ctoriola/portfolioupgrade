@@ -626,3 +626,6 @@ a.bs-step-extra, .bs-steps .bs-link { color: #8fa6ff; }
 .bs-sec-out { display: grid; gap: 4px; justify-items: start; margin-bottom: 22px; }
 .bs-sec-out .bs-fine { margin: 6px 0 0; }
 .bs-sec-facts { margin: 0; padding: 16px 0 0 18px; border-top: 1px solid #2a2a2a; display: grid; gap: 6px; font-size: 13px; color: var(--bs-muted); }
+
+/* Kind words: the hero feature toggle */
+.bs-kfeat.is-on { background: #2f5bff; color: #fff; border-color: #2f5bff; }

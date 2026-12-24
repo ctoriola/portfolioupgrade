@@ -70,5 +70,6 @@ export async function approve(p, ctx) { await publishing(ctx); return K.approve(
 export async function edit(p, ctx) { await publishing(ctx); return K.edit(p.id, p, ctx.now); }
 export async function hide(p, ctx) { await publishing(ctx); return K.hide(p.id, ctx.now); }
 export async function remove(p, ctx) { await publishing(ctx); return K.hide(p.id, ctx.now, { bin: true }); }
+export async function feature(p, ctx) { await publishing(ctx); return K.feature(p.id, !!p.on, ctx.now); }
 export async function restore(p) { return K.restore(p.id); }
 export async function bin(_p, ctx) { return { words: (await K.all(ctx.now)).filter((w) => w.deletedAt) }; }

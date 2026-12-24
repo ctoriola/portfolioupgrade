@@ -587,6 +587,7 @@
       meta.push(fmtDay(w.status === "live" && w.approvedAt ? w.approvedAt : w.createdAt));
       if (w.showName === false) meta.push("name hidden");
       if (w.edited) meta.push("edited");
+      if (w.featured) meta.push("★ featured");
       art.appendChild(el("p", "bs-kmeta", meta.join(" · ")));
       const acts = el("div", "bs-kacts");
       const approve = function () {
@@ -600,6 +601,18 @@
       };
       if (w.status !== "live") acts.appendChild(button("Approve and make it live", "bs-btn", approve));
       acts.appendChild(button("Edit", "bs-link", function () { editing = w.id; draw(); }));
+      if (w.status === "live") {
+        // featured: floats behind you in the home page hero (4 at most)
+        const nFeat = data.words.filter(function (x) { return x.featured; }).length;
+        const fb = button(w.featured ? "Featured in the hero · unfeature" : "Feature in the hero", "bs-btn bs-btn-quiet bs-kfeat" + (w.featured ? " is-on" : ""), function () {
+          if (!w.featured && nFeat >= 4) { toast("Four is the most that fit around you. Unfeature one first."); return; }
+          const on = !w.featured;
+          act("kind.feature", { id: w.id, on: on }, function (j) { return j.some(function (x) { return x.id === w.id && !!x.featured === on; }); },
+            on ? "Live: a cursor now carries it out of your phone." : "Live: it's no longer in the hero (still in the list below).");
+        });
+        fb.title = w.featured ? "Stop floating it behind you on the home page" : nFeat >= 4 ? "Four are featured already" : "Float it behind you on the home page (" + nFeat + " of 4 featured)";
+        acts.insertBefore(fb, acts.firstChild);
+      }
       if (w.status === "live") acts.appendChild(button("Take it off the site", "bs-link", function () {
         act("kind.hide", { id: w.id }, function (j) { return !j.some(function (x) { return x.id === w.id; }); }, "Live: it's off the site, and kept under Hidden.");
       }));

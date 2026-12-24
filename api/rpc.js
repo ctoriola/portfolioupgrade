@@ -46,6 +46,7 @@ const ACTIONS = {
   "kind.hide": { run: kind.hide, access: "admin" },
   "kind.remove": { run: kind.remove, access: "admin" },
   "kind.restore": { run: kind.restore, access: "admin" },
+  "kind.feature": { run: kind.feature, access: "admin" },
   "kind.bin": { run: kind.bin, access: "admin" },
   "launchpad.get": { run: launchpad.get, access: "admin" },
   "launchpad.scan": { run: launchpad.scan, access: "admin" },

@@ -27,6 +27,7 @@
       wrap.style.opacity = "0";
       setTimeout(function () { wrap.remove(); skip.remove(); }, 700);
       try { sessionStorage.setItem("ct-intro", "1"); } catch (e) {}
+      document.dispatchEvent(new Event("intro:done"));
     }
 
     let seen = false;
@@ -168,6 +169,59 @@
   }
 
   // =========================================================
+  // Featured kind words: once the flock has dived into the phone,
+  // one cursor per testimonial comes back out, flies off the
+  // screen and drags its card in to float behind Charles.
+  // =========================================================
+  function words() {
+    const figure = document.getElementById("figure");
+    const cards = Array.prototype.filter.call(document.querySelectorAll(".hw"), function (c) { return c.offsetParent !== null; });
+    if (!cards.length) return;
+    const land = function (c) { c.classList.remove("flying"); c.classList.add("landed"); };
+    // a tap glides down to the full version and points it out
+    cards.forEach(function (c) {
+      c.addEventListener("click", function (e) {
+        const full = document.getElementById(c.getAttribute("href").slice(1));
+        if (!full) return;
+        e.preventDefault();
+        full.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+        full.classList.remove("is-picked"); void full.offsetWidth; full.classList.add("is-picked");
+      });
+    });
+    const still = reduce || navigator.webdriver || !window.Pull || !CSS.supports("translate", "1px");
+    if (still) { cards.forEach(land); return; }
+
+    function go() {
+      // scrolled away already: they're just there
+      if (figure.getBoundingClientRect().bottom < 0) { cards.forEach(land); return; }
+      const phone = function () { const r = figure.getBoundingClientRect(); return { x: r.left + r.width * 0.075, y: r.top + r.height * 0.625 }; };
+      const W = document.documentElement.clientWidth, H = window.innerHeight;
+      cards.forEach(function (c, i) {
+        const r = c.getBoundingClientRect(), p = phone();
+        // off the screen, out along the line from the phone through its spot
+        let dx = r.left + r.width / 2 - p.x, dy = r.top + r.height / 2 - p.y;
+        const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+        let t = 40;
+        while (t < 4000 && !(r.right + dx * t < 0 || r.left + dx * t > W || r.bottom + dy * t < 0 || r.top + dy * t > H)) t += 30;
+        t += 40;
+        const right = dx > 0;
+        window.Pull.wait(i * 170).then(function () {
+          return window.Pull.carry(c, {
+            off: { x: dx * t, y: dy * t },
+            grab: { x: right ? r.width - 34 : 26, y: 16 },
+            rot0: right ? 9 : -9, origin: p, back: phone, grow: true, shrink: true, side: right ? 1 : -1,
+            tIn: 640, tDrag: 1150, tOut: 620, bend: right ? -0.22 : 0.22,
+            onStart: function () { c.classList.add("flying"); },
+            onLand: function () { land(c); },
+          });
+        });
+      });
+    }
+    if (document.body.classList.contains("intro-done")) setTimeout(go, 500);
+    else document.addEventListener("intro:done", function () { setTimeout(go, 350); }, { once: true });
+  }
+
+  // =========================================================
   // Stacked work sheets: each sticky sheet slides over the last;
   // covered sheets shrink and dim a little.
   // =========================================================
@@ -302,6 +356,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
+    words();
     intro();
     stack();
     physics();
