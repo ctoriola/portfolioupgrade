@@ -33,5 +33,26 @@
     "width": 120,
     "height": 120,
     "h": 52
+  },
+  {
+    "name": "Outbid",
+    "src": "/assets/img/clients/outbid-s1xabw.png",
+    "width": 122,
+    "height": 120,
+    "h": 58
+  },
+  {
+    "name": "PrimeTEK AIM",
+    "src": "/assets/img/clients/primetek-aim-rwnpbq.png",
+    "width": 330,
+    "height": 120,
+    "h": 41
+  },
+  {
+    "name": "El-Pantomath Park",
+    "src": "/assets/img/clients/el-pantomath-park-tqqtrg.png",
+    "width": 253,
+    "height": 120,
+    "h": 45
   }
 ]
