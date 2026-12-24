@@ -1258,7 +1258,7 @@ test("guestbook: drawings are numbers on the grid; bad ones, bots and rushers ar
   assert.equal((await call("desk.summary", {}, { cookie: signedIn() })).data.guests, 4);
 });
 
-test("guestbook: putting one up writes it into the art page's Guestbook folder; taking it down and binning", async () => {
+test("guestbook: putting one up writes it into the art page's Doodle wall folder; taking it down and binning", async () => {
   await withGitHub(async (repo) => {
     await call("guest.sign", { elapsed: 5000, strokes: squiggle(20, 10).concat([[50, 50]]), name: "Tolu" }, visitor(IPHONE, "41.58.1.2", { "x-vercel-ip-city": "Abuja", "x-vercel-ip-country": "NG" }));
     const c = { cookie: signedIn() };

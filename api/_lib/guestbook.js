@@ -81,7 +81,7 @@ export async function sign(p, ctx, beforeSave = async () => {}) {
   const strokes = cleanStrokes(p.strokes);
   await beforeSave();
   const waiting = await db().list("guestbook", { where: ["status", "==", "pending"], limit: WAITING_MAX + 1 });
-  if (waiting.length >= WAITING_MAX) throw new HttpError(429, "The guestbook has lots waiting to go up. Try again in a few days!");
+  if (waiting.length >= WAITING_MAX) throw new HttpError(429, "The doodle wall has lots waiting to go up. Try again in a few days!");
   const place = p.showPlace === false ? null : (({ city, country }) => (city || country ? { city, country } : null))(readPlace(ctx.headers || {}));
   const id = ctx.now.toString(36) + token(6).replace(/[^a-zA-Z0-9]/g, "x");
   const on = cleanPath(p.on).slice(0, 60);   // drawn on a page with the dock's pen
@@ -99,7 +99,7 @@ export async function all() {
 }
 async function getOne(id) {
   const g = await db().get("guestbook", String(id || ""));
-  if (!g) throw new HttpError(404, "That signature isn't there any more.");
+  if (!g) throw new HttpError(404, "That doodle isn't there any more.");
   return { id: String(id), ...g };
 }
 function publishList(change, message) {
@@ -116,9 +116,9 @@ async function record(summary, out, now) {
 
 export async function approve(id, now) {
   const g = await getOne(id);
-  const out = await publishList((list) => [entryFor(g)].concat(list.filter((x) => x.id !== g.id)), "Backstage: " + who(g) + " signed the guestbook");
+  const out = await publishList((list) => [entryFor(g)].concat(list.filter((x) => x.id !== g.id)), "Backstage: " + who(g) + " drew on the doodle wall");
   await db().merge("guestbook", g.id, { status: "live", approvedAt: now });
-  await record("Put up a guestbook drawing from " + who(g), out, now);
+  await record("Pinned up a doodle from " + who(g), out, now);
   return { ...out, entry: pub({ ...g, status: "live", approvedAt: now }) };
 }
 
@@ -127,8 +127,8 @@ export async function hide(id, now, { bin = false } = {}) {
   const g = await getOne(id);
   let out = { unchanged: true };
   if (g.status === "live") {
-    out = await publishList((list) => list.filter((x) => x.id !== g.id), "Backstage: took a guestbook drawing from " + who(g) + " down");
-    await record("Took down a guestbook drawing from " + who(g), out, now);
+    out = await publishList((list) => list.filter((x) => x.id !== g.id), "Backstage: took a doodle from " + who(g) + " down");
+    await record("Took down a doodle from " + who(g), out, now);
   }
   if (bin) await db().del("guestbook", g.id);
   else await db().merge("guestbook", g.id, { status: "hidden" });

@@ -1116,7 +1116,7 @@
 
   const GOAL_SAY = { message: ["Sent a message", "sent a message"], email: ["Clicked your email", "clicked your email"],
     project: ["Opened a live project", "opened a live project"], code: ["Opened the code", "opened the code"], social: ["Opened a social profile", "opened a social profile"],
-    guestbook: ["Signed the guestbook", "signed the guestbook"] };
+    guestbook: ["Drew on the doodle wall", "drew on the doodle wall"] };
   function openVisitors() {
     const w = appWindow("visitors", "Visitors", "eye", '<div class="bs-soon"><p class="bs-loading">Looking around…</p></div>');
     if (w._built) return w;
@@ -1305,7 +1305,7 @@
     return w;
   }
 
-  // ---------- the Guestbook: pen drawings from the About page ----------
+  // ---------- the Doodle wall (the guestbook): pen drawings from visitors ----------
   function doodle(strokes) {
     const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 100 66"); svg.setAttribute("shape-rendering", "crispEdges"); svg.setAttribute("aria-hidden", "true");
@@ -1318,7 +1318,7 @@
     return svg;
   }
   async function openGuestbook() {
-    const w = appWindow("guestbook", "Guestbook", "pen", '<div class="bs-soon"><p class="bs-loading">Opening the guestbook…</p></div>');
+    const w = appWindow("guestbook", "Doodle wall", "pen", '<div class="bs-soon"><p class="bs-loading">Opening the doodle wall…</p></div>');
     if (w._built) return w;
     w._built = true;
     const target = w.querySelector(".window-body");
@@ -1327,8 +1327,8 @@
     async function load() { list = (await B.rpc("guest.list")).guests; }
     try { await load(); } catch (e) { target.innerHTML = '<div class="bs-soon"><p>' + esc(e.message) + "</p></div>"; w._built = false; return w; }
     if (!list.some(function (g) { return g.status === "pending"; }) && list.some(function (g) { return g.status === "live"; })) tab = "live";
-    target.innerHTML = '<div class="bs-gb"><div class="bs-kind-top"><div class="bs-tabs" role="tablist" aria-label="Guestbook"></div></div>' + STEPS +
-      '<div class="bs-gb-grid"></div><p class="bs-fine">Signed on the About pad, or drawn on any page with the pen and sent. Nothing shows until you put it up; then it\'s in the Guestbook folder on the art page (the newest 18).</p></div>';
+    target.innerHTML = '<div class="bs-gb"><div class="bs-kind-top"><div class="bs-tabs" role="tablist" aria-label="Doodle wall"></div></div>' + STEPS +
+      '<div class="bs-gb-grid"></div><p class="bs-fine">Drawn on the About pad, or on any page with the pen and sent. Nothing shows until you put it up; then it\'s in the Doodle wall folder on the art page (the newest 18).</p></div>';
     const q = function (sel) { return target.querySelector(sel); };
     async function act(action, g, okText) {
       if (busy) return; busy = true; draw();
@@ -1363,7 +1363,7 @@
       });
       const grid = q(".bs-gb-grid"); grid.innerHTML = "";
       const rows = list.filter(function (g) { return g.status === tab; });
-      if (!rows.length) grid.appendChild(el("p", "bs-fine bs-gb-empty", tab === "pending" ? "Nothing waiting. New signatures show up here." : tab === "live" ? "Nothing on the wall yet." : "Nothing hidden."));
+      if (!rows.length) grid.appendChild(el("p", "bs-fine bs-gb-empty", tab === "pending" ? "Nothing waiting. New doodles show up here." : tab === "live" ? "Nothing on the wall yet." : "Nothing hidden."));
       rows.forEach(function (g) {
         const card = el("article", "bs-gb-card");
         card.appendChild(doodle(g.strokes));
@@ -1517,7 +1517,7 @@
     { id: "mail", label: "Mailbox", key: "m", px: "mail", scale: 3, open: openMail, badge: "unread" },
     { id: "launchpad", label: "Launchpad", key: "p", px: "rocket", scale: 2.6, open: openLaunchpad },
     { id: "visitors", label: "Visitors", key: "v", px: "eye", scale: 3, open: openVisitors, badge: "live" },
-    { id: "guestbook", label: "Guestbook", key: "g", px: "pen", scale: 3, open: openGuestbook, badge: "guests" },
+    { id: "guestbook", label: "Doodle wall", key: "d", px: "pen", scale: 3, open: openGuestbook, badge: "guests" },
     { id: "note", label: "New note", key: "n", px: "note", scale: 3.6, open: function () { newNote(); } },
     { id: "bin", label: "Bin", key: "b", px: "trash", scale: 4.4, open: openBin, badge: "bin" },
   ];
