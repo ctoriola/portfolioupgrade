@@ -10,7 +10,10 @@
 <meta property="og:title" content="About Charles Toriola — Design Engineer &amp; Creative Lead in Abuja">
 <meta property="og:description" content="Charles Toriola is a design engineer and creative lead in Abuja: Computer Science grad, former PHP developer, now Creative Lead at PrimeTEK Group, and available for freelance development, design, video and multimedia work.">
 <meta property="og:url" content="https://www.charlestoriola.com/about">
-<meta property="og:image" content="https://www.charlestoriola.com/assets/img/og.jpg">
+<meta property="og:image" content="https://www.charlestoriola.com/assets/img/cards/about.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="About Charles Toriola — Design Engineer &amp; Creative Lead in Abuja">
 <meta property="og:locale" content="en_NG">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f1f1f1">
@@ -18,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Silkscreen&family=Young+Serif&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/style.css?v=202612250700">
+<link rel="stylesheet" href="/assets/css/style.css?v=202612260900">
 <link rel="expect" href="#ready" blocking="render">
 <script src="/assets/js/arrive.js?v=202612250700"></script>
 <script type="application/ld+json">
@@ -105,13 +108,34 @@
       <p>I'll reply by email, usually within a day or two.</p>
     </div>
 
+    <h2 id="guestbook">Guestbook</h2>
+    <p>Leave a doodle, a signature or a hello, in pen. I read every one and put them up here.</p>
+    <section class="guestbook" aria-label="Guestbook">
+      <div class="gb-sign">
+        <button class="btn-touch gb-open" type="button" hidden><span data-px="pen" data-scale="1.2" data-ink="#fff"></span>sign the guestbook</button>
+        <form class="gb-pad" hidden aria-label="Sign the guestbook">
+          <div class="gb-paper"><canvas width="100" height="66" aria-label="Drawing pad: draw with your mouse, finger or pen"></canvas><p class="gb-hint" aria-hidden="true">draw here</p></div>
+          <div class="gb-tools"><button type="button" class="gb-undo">undo</button><button type="button" class="gb-clear">clear</button><span class="gb-ink" aria-live="polite"></span></div>
+          <div class="cf-row">
+            <label class="cf-field"><span>Your name <em>optional</em></span><input name="name" maxlength="30" autocomplete="given-name"></label>
+            <label class="gb-place"><input type="checkbox" name="showPlace" checked><span>Show the city I'm signing from</span></label>
+          </div>
+          <div class="cf-hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+          <div class="cf-send"><button class="btn-touch" type="submit"><span data-px="pen" data-scale="1.2" data-ink="#fff"></span>sign it</button><button class="gb-cancel" type="button">cancel</button><p class="cf-msg" role="status" aria-live="polite"></p></div>
+        </form>
+        <p class="gb-thanks" hidden tabindex="-1">Signed, thank you! It goes up once I've seen it.</p>
+      </div>
+      <!-- data:guestbook --><div class="gb-wall" data-count="0"></div><!-- /data:guestbook -->
+    </section>
+
     <p class="sign">Charles Toriola<small>Abuja, 2026</small></p>
   </article>
 </main>
 
-<script src="/assets/js/common.js?v=202612250700"></script><i id="ready" hidden></i>
+<script src="/assets/js/common.js?v=202612260900"></script><i id="ready" hidden></i>
 <script src="/assets/js/draw.js?v=202611061439"></script>
 <script src="/assets/js/stickers.js?v=202611061439"></script>
-<script src="/assets/js/contact.js?v=202612242000"></script>
-<script src="/assets/js/about.js?v=202612250300"></script></body>
+<script src="/assets/js/contact.js?v=202612260900"></script>
+<script src="/assets/js/about.js?v=202612250300"></script>
+<script src="/assets/js/guestbook.js?v=202612260900"></script></body>
 </html>

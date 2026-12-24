@@ -805,6 +805,29 @@
     };
     const looked = function () { return seen + (since ? Date.now() - since : 0); };
     const beat = function (end) { if (sid) post("visit.beat", { s: sid, i: idx, d: Math.round(looked() / 1000), end: !!end }, end); };
+    // goals: getting in touch, opening a project, the code or a social profile
+    const waiting = [];
+    const goal = function (g, to) { if (sid) post("visit.goal", { s: sid, g: g, to: to || "" }, true); else if (waiting.length < 10) waiting.push([g, to]); };
+    const goalOf = function (a) {
+      const h = a.getAttribute("href") || "";
+      if (/^mailto:/i.test(h)) return ["email", ""];
+      if (!/^https?:/i.test(h)) return null;
+      let u; try { u = new URL(h, location.href); } catch (e) { return null; }
+      const host = u.hostname.replace(/^www\./, "");
+      if (host === location.hostname.replace(/^www\./, "") || /(^|\.)charlestoriola\.com$|(^|\.)netlify\.app$/.test(host)) return null;
+      if (/^(instagram\.com|linkedin\.com|youtube\.com|youtu\.be|x\.com|twitter\.com|behance\.net|dribbble\.com|tiktok\.com|threads\.net)$/.test(host)) return ["social", host];
+      if (host === "github.com") return ["code", (host + u.pathname.split("/").slice(0, 3).join("/")).replace(/\/$/, "")];
+      if (/^(fonts\.|cdn\.)/.test(host)) return null;
+      return ["project", host];
+    };
+    const onLink = function (e) {
+      const a = e.target.closest && e.target.closest("a[href]");
+      const g = a && goalOf(a);
+      if (g) goal(g[0], g[1].replace(/[^\w.\-/]/g, "").slice(0, 80));
+    };
+    document.addEventListener("click", onLink, true);
+    document.addEventListener("auxclick", function (e) { if (e.button === 1) onLink(e); }, true);
+    document.addEventListener("ct:goal", function (e) { if (e.detail && e.detail.g) goal(e.detail.g, e.detail.to); });
     function start() {
       if (!document.hidden) since = Date.now();
       const q = new URLSearchParams(location.search);
@@ -815,6 +838,7 @@
         post("visit.hit", p).then(function (r) {
           if (!r || !r.s) return;
           sid = r.s; idx = r.i;
+          waiting.splice(0).forEach(function (x) { goal(x[0], x[1]); });
           timer = setInterval(function () { if (!document.hidden) beat(false); }, 20000);
         });
       };
@@ -833,6 +857,97 @@
     if (document.prerendering) document.addEventListener("prerenderingchange", start, { once: true }); else start();
   }
 
+  // ---------- live presence: other people's cursors on the page you're reading ----------
+  // Your pointer's path goes up in small batches (only after it moves); everyone
+  // else's comes back and is replayed a few seconds behind, so cursors glide.
+  // Checks every 3 s while someone else is here, every 12 s when you're alone.
+  function setupPresence() {
+    if (!/(^|\.)charlestoriola\.com$|^localhost$/.test(location.hostname)) return;
+    if (/^\/(backstage|kind-words)/.test(location.pathname) || navigator.webdriver || !window.fetch) return;
+    const mq = function (q) { return !!(window.matchMedia && window.matchMedia(q).matches); };
+    const fine = mq("(pointer: fine)"), still = mq("(prefers-reduced-motion: reduce)");
+    const DELAY = 3600, COLORS = ["#ff5f57", "#16a36a", "#f59e0b", "#a855f7", "#ec4899", "#0ea5e9", "#64748b", "#14b8a6"];
+    const tracks = {};
+    let buf = [], t0 = 0, lastS = 0, moved = 0, off = false, raf = 0, layer = null;
+    const mid = function () { return document.documentElement.clientWidth / 2; };
+    if (fine) document.addEventListener("pointermove", function (e) {
+      if (e.pointerType && e.pointerType !== "mouse") return;
+      const now = performance.now();
+      if (now - lastS < 100) return;
+      lastS = now;
+      if (!buf.length) t0 = now;
+      if (now - t0 > 9000) return;
+      buf.push(Math.round(e.pageX - mid()), Math.round(e.pageY), Math.round(now - t0));
+      moved = Date.now();
+    }, { passive: true });
+
+    const arrow = function (color) { return pixelSVG(ICONS.arrowCursor, 1.5, { palette: { "#": "#111", o: color } }); };
+    function track(o) {
+      if (!layer) { layer = document.createElement("div"); layer.className = "presence"; layer.setAttribute("aria-hidden", "true"); document.body.appendChild(layer); }
+      const color = o.me ? "#2f5bff" : COLORS[parseInt(o.k, 16) % COLORS.length];
+      const el = document.createElement("div");
+      el.className = "pr-cur gone"; el.style.setProperty("--c", color);
+      el.innerHTML = arrow(color);
+      const tag = document.createElement("span"); tag.textContent = o.who || "someone"; el.appendChild(tag);
+      layer.appendChild(el);
+      return { el: el, s: [] };
+    }
+    function take(o) {
+      const tr = tracks[o.k] || (tracks[o.k] = track(o));
+      if (tr.last === o.b) return; // the same batch, sent again
+      tr.last = o.b;
+      const base = Date.now() - (o.age || 0) - (o.s || 0);
+      for (let i = 0; i + 2 < o.pts.length; i += 3) {
+        const t = base + o.pts[i + 2];
+        if (!tr.s.length || t > tr.s[tr.s.length - 1][0] + 1) tr.s.push([t, o.pts[i], o.pts[i + 1]]);
+      }
+      if (tr.s.length > 200) tr.s.splice(0, tr.s.length - 200);
+      if (!raf) raf = requestAnimationFrame(frame);
+    }
+    function frame() {
+      raf = 0;
+      const play = Date.now() - DELAY, W = document.documentElement.clientWidth, H = document.documentElement.scrollHeight;
+      Object.keys(tracks).forEach(function (k) {
+        const tr = tracks[k], s = tr.s;
+        if (!s.length || play - s[s.length - 1][0] > 10000) { tr.el.remove(); delete tracks[k]; return; }
+        while (s.length > 2 && s[1][0] <= play) s.shift();
+        let x = s[0][1], y = s[0][2];
+        if (s.length > 1 && play > s[0][0]) {
+          const a = s[0], b = s[1], f = Math.min(1, (play - a[0]) / Math.max(1, b[0] - a[0]));
+          if (still) { if (f >= 1) { x = b[1]; y = b[2]; } } else { x = a[1] + (b[1] - a[1]) * f; y = a[2] + (b[2] - a[2]) * f; }
+        }
+        // shown from its first move until it's been still for 8 seconds
+        tr.el.classList.toggle("gone", play < s[0][0] || play - s[s.length - 1][0] > 8000);
+        tr.el.style.transform = "translate(" + Math.max(2, Math.min(W - 70, mid() + x)).toFixed(1) + "px," + Math.max(0, Math.min(H - 40, y)).toFixed(1) + "px)";
+      });
+      if (Object.keys(tracks).length) raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      if (off) return;
+      if (document.hidden) { setTimeout(sync, 5000); return; }
+      let pts = buf;
+      const span = buf.length ? Math.round(performance.now() - t0) : 0;
+      buf = [];
+      if (pts.length > 90) { // keep 30 samples, evenly spread
+        const n = pts.length / 3, keep = [];
+        for (let i = 0; i < 30; i++) { const j = Math.round((i * (n - 1)) / 29) * 3; keep.push(pts[j], pts[j + 1], pts[j + 2]); }
+        pts = keep;
+      }
+      fetch("/api/rpc", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+        body: JSON.stringify({ action: "presence.sync", payload: { p: location.pathname, pts: pts, s: span } }) })
+        .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+        .then(function (r) {
+          if (!r || r.off) { off = true; return; }
+          (r.others || []).forEach(take);
+          let wait = r.wait || 12000;
+          if (Date.now() - moved < 15000) wait = Math.min(wait, 3000);
+          else if (Date.now() - moved > 300000 && !Object.keys(tracks).length) wait = 30000; // quiet for 5 minutes
+          setTimeout(sync, wait);
+        });
+    }
+    setTimeout(sync, 2000);
+  }
+
   // The dock is built straight away (this script sits at the end of <body>),
   // so it's there when a page transition captures the new page
   let docked = false;
@@ -846,5 +961,6 @@
     setupCursors();
     setupClock();
     setupVisits();
+    setupPresence();
   });
 })();

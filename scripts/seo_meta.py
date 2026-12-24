@@ -69,7 +69,7 @@ SERVICE = {
     "@id": SERVICE_ID,
     "name": "Charles Toriola: development, design and video in Abuja",
     "url": BASE + "/",
-    "image": BASE + "/assets/img/og.jpg",
+    "image": BASE + "/assets/img/cards/home.jpg",
     "description": "Full stack development, graphic design and brand identity, videography and event films, and multimedia and livestream production, from one person in Abuja, Nigeria.",
     "email": "mailto:toriola333@gmail.com",
     "telephone": "+2348166295770",

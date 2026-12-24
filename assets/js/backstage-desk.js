@@ -1114,6 +1114,9 @@
   const deviceLine = (v) => v.model + " · " + v.browser + (v.os && v.os !== "Other" && !/iPhone|iPad|Mac|Windows|Chromebook|Linux/.test(v.model) ? " on " + v.os : "");
   const vzWhen = (t) => (dayShort.format(new Date(t)) === dayShort.format(new Date()) ? "" : dayShort.format(new Date(t)) + ", ") + hhmm.format(new Date(t));
 
+  const GOAL_SAY = { message: ["Sent a message", "sent a message"], email: ["Clicked your email", "clicked your email"],
+    project: ["Opened a live project", "opened a live project"], code: ["Opened the code", "opened the code"], social: ["Opened a social profile", "opened a social profile"],
+    guestbook: ["Signed the guestbook", "signed the guestbook"] };
   function openVisitors() {
     const w = appWindow("visitors", "Visitors", "eye", '<div class="bs-soon"><p class="bs-loading">Looking around…</p></div>');
     if (w._built) return w;
@@ -1127,7 +1130,8 @@
       '<ul class="bs-vz-now" aria-label="On the site right now"></ul>' +
       '<div class="bs-vz-tiles"></div>' +
       '<div class="bs-vz-chart"><div class="bs-vz-bars" role="list"></div><div class="bs-vz-axis"></div><p class="bs-vz-read bs-fine"></p></div>' +
-      '<div class="bs-vz-lists"></div>' +
+      '<section class="bs-vz-goals"><h4>Goals</h4><ul class="bs-vz-gl"></ul><div class="bs-vz-lists bs-vz-glists"></div></section>' +
+      '<div class="bs-vz-lists bs-vz-main"></div>' +
       '<div class="bs-vz-recent"><h4>Visits</h4><ul></ul></div>' +
       '<p class="bs-fine bs-vz-foot"><span>No cookies, and IP addresses are never stored: each visitor gets an anonymous ID that changes every day. Visits are forgotten after 90 days.</span> <span class="bs-vz-me"></span></p>' +
       "</div>";
@@ -1173,7 +1177,8 @@
       [["Visitors", String(t.visitors), range === "today" ? "different people today" : "different people each day, added up"],
         ["Page views", String(t.views), t.pagesPer + " pages a visit"],
         ["Time on site", fmtDur(t.avg), "average visit, while the page was in view"],
-        ["Left after one page", t.bounce + "%", t.visits + (t.visits === 1 ? " visit" : " visits")]].forEach(function (x) {
+        ["Left after one page", t.bounce + "%", t.visits + (t.visits === 1 ? " visit" : " visits")],
+        ["Took action", (t.conv || 0) + "%", (t.converted || 0) + (t.converted === 1 ? " visit" : " visits") + " got in touch or opened something"]].forEach(function (x) {
         const d = el("div", "bs-vz-tile"); d.appendChild(el("p", "bs-lp-label", x[0])); d.appendChild(el("b", "", x[1])); d.appendChild(el("p", "bs-fine", x[2])); box.appendChild(d);
       });
     }
@@ -1204,7 +1209,7 @@
       });
     }
     function lists(d) {
-      const box = q(".bs-vz-lists"); box.innerHTML = "";
+      const box = q(".bs-vz-main"); box.innerHTML = "";
       [["Pages", d.pages, function (n) { return n; }, true], ["Where they came from", d.sources, function (n) { return n; }],
         ["Countries", d.countries, countryName], ["Cities", d.cities, function (n) { const p = n.split(", "); return p[1] ? p[0] + ", " + countryName(p[1]) : n; }],
         ["Devices", d.devices, function (n) { return n; }], ["Browsers", d.browsers, function (n) { return n; }]].forEach(function (L) {
@@ -1221,13 +1226,46 @@
         sec.appendChild(ul); box.appendChild(sec);
       });
     }
+    function goals(d) {
+      const ul = q(".bs-vz-gl"); ul.innerHTML = "";
+      const visits = d.totals.visits || 0;
+      (d.goals || []).forEach(function (g) {
+        const li = el("li", g.count ? "" : "is-none");
+        li.appendChild(el("span", "", GOAL_SAY[g.name][0]));
+        li.appendChild(el("b", "", String(g.count)));
+        li.appendChild(el("span", "bs-fine", visits ? Math.round((g.count / visits) * 1000) / 10 + "% of visits" : "–"));
+        ul.appendChild(li);
+      });
+      const box = q(".bs-vz-glists"); box.innerHTML = "";
+      [["Sources that lead somewhere", d.conversions || [], function (x) { return x.name; }, function (x) { return x.conv + " of " + x.count + " · " + x.rate + "%"; }, function (x) { return x.rate; }, 100],
+        ["What they opened", d.opened || [], function (x) { return x.other ? "Other" : x.name; }, function (x) { return String(x.count); }, function (x) { return x.count; }],
+        ["Pages they acted on", d.goalPages || [], function (x) { return x.other ? "Other" : x.name; }, function (x) { return String(x.count); }, function (x) { return x.count; }, 0, true]].forEach(function (L) {
+        const sec = el("section", "bs-vz-list"); sec.appendChild(el("h4", "", L[0]));
+        const list = el("ul"), max = L[5] || Math.max.apply(null, [1].concat(L[1].map(L[4])));
+        if (!L[1].length) list.appendChild(el("li", "bs-fine", "Nothing yet"));
+        L[1].forEach(function (x) {
+          const li = el("li", x.other ? "is-other" : "");
+          const bar = el("i"); bar.style.width = Math.max(2, (L[4](x) / max) * 100) + "%"; li.appendChild(bar);
+          li.appendChild(el(L[6] ? "code" : "span", "", L[2](x)));
+          li.appendChild(el("b", "", L[3](x)));
+          list.appendChild(li);
+        });
+        sec.appendChild(list); box.appendChild(sec);
+      });
+    }
     function recent(rows) {
       const ul = q(".bs-vz-recent ul"); ul.innerHTML = "";
       if (!rows.length) { ul.appendChild(el("li", "bs-fine", range === "today" ? "No visits yet today." : "No visits in this range yet.")); return; }
       rows.forEach(function (v) {
         const li = el("li", v.live ? "is-live" : ""), det = el("details"), sum = el("summary");
         sum.appendChild(el("time", "", vzWhen(v.start)));
+        const gs = v.goals || [];
         const who = el("span", "bs-vz-who"); who.appendChild(el("strong", "", vzPlace(v))); who.appendChild(el("span", "bs-fine", deviceLine(v))); sum.appendChild(who);
+        if (gs.length) {
+          li.classList.add("did");
+          const kinds = gs.map(function (x) { return x.g; }).filter(function (g, i, a) { return a.indexOf(g) === i; });
+          who.appendChild(el("span", "bs-vz-did", "★ " + kinds.map(function (g) { return GOAL_SAY[g][1]; }).join(", ")));
+        }
         sum.appendChild(el("span", "bs-vz-src", v.src === "Direct" ? "Direct" : "via " + v.src));
         sum.appendChild(el("span", "bs-vz-pg", v.n + (v.n === 1 ? " page" : " pages")));
         sum.appendChild(el("b", "", v.live ? "here now" : fmtDur(v.dur)));
@@ -1235,6 +1273,9 @@
         const trail = el("ol", "bs-vz-trail");
         v.pages.forEach(function (pg) {
           const r = el("li"); r.appendChild(el("span", "bs-fine", "+" + fmtDur(pg.t))); r.appendChild(el("code", "", pg.p)); r.appendChild(el("span", "bs-fine", pg.d ? fmtDur(pg.d) + " in view" : "")); trail.appendChild(r);
+        });
+        gs.forEach(function (x) {
+          const r = el("li", "is-goal"); r.appendChild(el("span", "bs-fine", "+" + fmtDur(x.t))); r.appendChild(el("span", "", "★ " + GOAL_SAY[x.g][0] + (x.to ? ": " + x.to : "") + " (on " + x.p + ")")); r.appendChild(el("span")); trail.appendChild(r);
         });
         det.appendChild(trail);
         const facts = [v.region && v.city ? v.city + ", " + v.region : "", v.screen ? "screen " + v.screen : "", v.lang ? "language " + v.lang : "", v.ref ? "from " + v.ref : "", v.os].filter(Boolean);
@@ -1245,7 +1286,7 @@
     function draw() {
       target.querySelectorAll(".bs-vz-range button").forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.r === range)); });
       if (!data) return;
-      liveRows = data.live; drawLive(); tiles(data.totals); chart(data.series); lists(data); recent(data.recent);
+      liveRows = data.live; drawLive(); tiles(data.totals); chart(data.series); goals(data); lists(data); recent(data.recent);
     }
     async function load(fresh) {
       target.querySelectorAll(".bs-vz-range button").forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.r === range)); });
@@ -1261,6 +1302,89 @@
     pollAll = setInterval(function () { if (!alive()) return stop(); if (!document.hidden) load(false); }, 120000);
     function stop() { clearInterval(tick); clearInterval(pollLive); clearInterval(pollAll); }
     load(false);
+    return w;
+  }
+
+  // ---------- the Guestbook: pen drawings from the About page ----------
+  function doodle(strokes) {
+    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 100 66"); svg.setAttribute("shape-rendering", "crispEdges"); svg.setAttribute("aria-hidden", "true");
+    strokes.forEach(function (s) {
+      let d = "M" + s[0] + " " + s[1];
+      if (s.length === 2) d += "h0";
+      for (let i = 2; i < s.length; i += 2) d += "l" + (s[i] - s[i - 2]) + " " + (s[i + 1] - s[i - 1]);
+      const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); svg.appendChild(p);
+    });
+    return svg;
+  }
+  async function openGuestbook() {
+    const w = appWindow("guestbook", "Guestbook", "pen", '<div class="bs-soon"><p class="bs-loading">Opening the guestbook…</p></div>');
+    if (w._built) return w;
+    w._built = true;
+    const target = w.querySelector(".window-body");
+    const TABS = [["pending", "Waiting"], ["live", "On the site"], ["hidden", "Hidden"]];
+    let list = [], tab = "pending", busy = false;
+    async function load() { list = (await B.rpc("guest.list")).guests; }
+    try { await load(); } catch (e) { target.innerHTML = '<div class="bs-soon"><p>' + esc(e.message) + "</p></div>"; w._built = false; return w; }
+    if (!list.some(function (g) { return g.status === "pending"; }) && list.some(function (g) { return g.status === "live"; })) tab = "live";
+    target.innerHTML = '<div class="bs-gb"><div class="bs-kind-top"><div class="bs-tabs" role="tablist" aria-label="Guestbook"></div></div>' + STEPS +
+      '<div class="bs-gb-grid"></div><p class="bs-fine">Signed on the About page. Nothing shows on the site until you put it up; the newest 18 are on the wall.</p></div>';
+    const q = function (sel) { return target.querySelector(sel); };
+    async function act(action, g, okText) {
+      if (busy) return; busy = true; draw();
+      const out = await goLive(target, {
+        send: function () { return B.rpc(action, { id: g.id }); },
+        url: "/data/guestbook.json", see: "/about#guestbook",
+        check: function (j) { const there = j.some(function (x) { return x.id === g.id; }); return action === "guest.approve" ? there : !there; },
+      });
+      busy = false;
+      if (out) {
+        try { await load(); } catch (e) {}
+        refreshSummary();
+        if (out.unchanged === true && !out.sha) { q(".bs-steps").hidden = true; toast(okText); }
+        else if (out.live) toast(okText);
+      }
+      draw();
+    }
+    async function quiet(action, g, okText) {
+      if (busy) return; busy = true;
+      try { await B.rpc(action, { id: g.id }); await load(); refreshSummary(); toast(okText); } catch (e) { fail(e); }
+      busy = false; draw();
+    }
+    function draw() {
+      const tabs = q(".bs-tabs"); tabs.innerHTML = "";
+      TABS.forEach(function (t) {
+        const n = list.filter(function (g) { return g.status === t[0]; }).length;
+        const b = el("button", "bs-tab" + (t[0] === "pending" && n ? " has-new" : "")); b.type = "button";
+        b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(tab === t[0]));
+        b.appendChild(document.createTextNode(t[1] + " ")); b.appendChild(el("span", "", String(n)));
+        b.addEventListener("click", function () { tab = t[0]; draw(); });
+        tabs.appendChild(b);
+      });
+      const grid = q(".bs-gb-grid"); grid.innerHTML = "";
+      const rows = list.filter(function (g) { return g.status === tab; });
+      if (!rows.length) grid.appendChild(el("p", "bs-fine bs-gb-empty", tab === "pending" ? "Nothing waiting. New signatures show up here." : tab === "live" ? "Nothing on the wall yet." : "Nothing hidden."));
+      rows.forEach(function (g) {
+        const card = el("article", "bs-gb-card");
+        card.appendChild(doodle(g.strokes));
+        const meta = el("p", "bs-gb-meta");
+        meta.appendChild(el("b", "", g.name || "No name"));
+        meta.appendChild(document.createTextNode((g.where ? " · " + g.where : "") + " · " + vzWhen(g.createdAt)));
+        card.appendChild(meta);
+        const acts = el("div", "bs-gb-acts");
+        const btn = function (label, cls, fn) { const b = el("button", cls, label); b.type = "button"; b.disabled = busy; b.addEventListener("click", fn); acts.appendChild(b); };
+        if (g.status !== "live") btn("Put it up", "bs-btn", function () { act("guest.approve", g, "It's on the wall."); });
+        if (g.status === "live") btn("Take it down", "bs-btn bs-btn-quiet", function () { act("guest.hide", g, "Taken down. It's under Hidden."); });
+        if (g.status === "pending") btn("Hide", "bs-btn bs-btn-quiet", function () { quiet("guest.hide", g, "Hidden."); });
+        btn("Bin", "bs-btn bs-btn-quiet", function () {
+          if (!window.confirm("Bin this drawing for good?" + (g.status === "live" ? " It comes off the site too." : ""))) return;
+          if (g.status === "live") act("guest.bin", g, "Gone."); else quiet("guest.bin", g, "Gone.");
+        });
+        card.appendChild(acts);
+        grid.appendChild(card);
+      });
+    }
+    draw();
     return w;
   }
 
@@ -1393,6 +1517,7 @@
     { id: "mail", label: "Mailbox", key: "m", px: "mail", scale: 3, open: openMail, badge: "unread" },
     { id: "launchpad", label: "Launchpad", key: "p", px: "rocket", scale: 2.6, open: openLaunchpad },
     { id: "visitors", label: "Visitors", key: "v", px: "eye", scale: 3, open: openVisitors, badge: "live" },
+    { id: "guestbook", label: "Guestbook", key: "g", px: "pen", scale: 3, open: openGuestbook, badge: "guests" },
     { id: "note", label: "New note", key: "n", px: "note", scale: 3.6, open: function () { newNote(); } },
     { id: "bin", label: "Bin", key: "b", px: "trash", scale: 4.4, open: openBin, badge: "bin" },
   ];

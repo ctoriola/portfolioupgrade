@@ -288,7 +288,7 @@ function fakeGitHub(files) {
   repo.otherCommit = (path, content) => { const t = id("t"); trees[t] = { ...trees[commits[repo.head].tree], [path]: content }; const c = id("c"); commits[c] = { tree: t, parents: [repo.head], message: "other" }; repo.head = c; };
   return repo;
 }
-const siteFiles = () => Object.fromEntries(["data/status.json", "data/clients.json", "data/testimonials.json", "data/spotlight.json", "about.html", "index.html", "llms.txt"].map((f) => [f, fs.readFileSync(f, "utf8")]));
+const siteFiles = () => Object.fromEntries(["data/status.json", "data/clients.json", "data/testimonials.json", "data/spotlight.json", "data/guestbook.json", "about.html", "index.html", "llms.txt"].map((f) => [f, fs.readFileSync(f, "utf8")]));
 async function withGitHub(fn, files = siteFiles()) {
   const repo = fakeGitHub(files);
   const realFetch = globalThis.fetch;
@@ -1025,7 +1025,7 @@ test("visitors: the numbers for today, 7 and 30 days, with finished days saved o
   const c = { cookie: signedIn() };
   const today = await call("visits.stats", { range: "today" }, c);
   assert.equal(today.status, 200, JSON.stringify(today.data));
-  assert.deepEqual(today.data.totals, { visitors: 2, visits: 2, views: 3, avg: 75, bounce: 50, pagesPer: 1.5 });
+  assert.deepEqual(today.data.totals, { visitors: 2, visits: 2, views: 3, avg: 75, bounce: 50, pagesPer: 1.5, converted: 0, conv: 0 });
   assert.equal(today.data.series.length, 24);
   assert.deepEqual(today.data.sources.map((x) => x.name), ["Google", "LinkedIn"]);
   assert.equal(today.data.pages[0].name, "/");
@@ -1048,6 +1048,30 @@ test("visitors: the numbers for today, 7 and 30 days, with finished days saved o
   const out = await V.cleanup(now);
   assert.deepEqual(out, { visits: 1, pointers: 1 });
   assert.equal(await db().get("visits", "old-1"), null);
+});
+
+test("visitors: goals are recorded once per visit, only by its own browser, and add up by source", async () => {
+  const a = visitor(IPHONE, "41.58.1.2");
+  const h = await call("visit.hit", { p: "/work/vatclear", r: "https://www.linkedin.com/" }, a);
+  const g = (x, who = a) => call("visit.goal", { s: h.data.s, ...x }, who);
+  assert.equal((await g({ g: "project", to: "thetaxapp.vercel.app" })).data.ok, true);
+  await g({ g: "project", to: "thetaxapp.vercel.app" }); // the same click twice counts once
+  await g({ g: "code", to: "github.com/ctoriola/taxapp" });
+  assert.equal((await g({ g: "hack", to: "x" })).data.ok, false, "only known goals");
+  assert.equal((await g({ g: "email" }, visitor(IPHONE, "102.89.3.3"))).data.ok, false, "someone else can't add to this visit");
+  await g({ g: "social", to: "<script>" });
+  const [v] = await db().list("visits");
+  assert.deepEqual(v.goals.map((x) => [x.g, x.to, x.p]), [["project", "thetaxapp.vercel.app", "/work/vatclear"], ["code", "github.com/ctoriola/taxapp", "/work/vatclear"], ["social", "", "/work/vatclear"]]);
+  await call("visit.hit", { p: "/about" }, visitor(WINDOWS, "81.2.69.160")); // a visit that does nothing
+  const c = { cookie: signedIn() };
+  const st = (await call("visits.stats", { range: "today", fresh: true }, c)).data;
+  assert.equal(st.totals.converted, 1); assert.equal(st.totals.conv, 50);
+  assert.deepEqual(st.goals.filter((x) => x.count).map((x) => x.name), ["project", "code", "social"]);
+  assert.deepEqual(st.conversions, [{ name: "LinkedIn", count: 1, conv: 1, rate: 100 }]);
+  assert.deepEqual(st.opened.map((x) => x.name).sort(), ["github.com/ctoriola/taxapp", "thetaxapp.vercel.app"]);
+  assert.equal(st.goalPages[0].name, "/work/vatclear");
+  assert.equal(st.recent.find((x) => x.goals.length).goals.length, 3);
+  assert.equal((await call("visit.goal", { s: h.data.s, g: "email", x: "y".repeat(2000) }, a)).status, 413);
 });
 
 test("visitors admin actions need a session", async () => {
@@ -1164,4 +1188,126 @@ test("page transitions: every public page listens in <head> and holds its first 
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*@view-transition \{ navigation: auto; \}/, "off with reduced motion");
   // the cursor rail rests off screen, so its keyframes must say where they end
   for (const k of ["vt-in", "vt-in-back"]) assert.match(css, new RegExp("@keyframes " + k + " \\{[^}]*\\}[^}]*to \\{ transform: none; \\}"), k);
+});
+
+test("share cards: every page in search points at its own 1200×630 card, and the card exists", () => {
+  const jpegSize = (buf) => { // width and height from the JPEG's frame header
+    for (let i = 2; i < buf.length;) {
+      const marker = buf[i + 1], len = buf.readUInt16BE(i + 2);
+      if (marker >= 0xc0 && marker <= 0xc3) return [buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)];
+      i += 2 + len;
+    }
+  };
+  const pages = ["index.html", "studio.html", "about.html", "art.html"].concat(fs.readdirSync("work").map((f) => "work/" + f));
+  const seen = new Set();
+  for (const f of pages) {
+    const html = fs.readFileSync(f, "utf8");
+    const m = /<meta property="og:image" content="https:\/\/www\.charlestoriola\.com(\/assets\/img\/cards\/[\w-]+\.jpg)">/.exec(html);
+    assert.ok(m, f + " has a share card");
+    assert.ok(!seen.has(m[1]), f + ": each page has its own card"); seen.add(m[1]);
+    assert.deepEqual(jpegSize(fs.readFileSync("." + m[1])), [1200, 630], m[1]);
+    assert.match(html, /<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">/, f);
+  }
+});
+
+// ---------------------------------------------------------------- guestbook
+const G = await import("../api/_lib/guestbook.js");
+const squiggle = (n = 20, y = 30) => [Array.from({ length: n }, (_, i) => [10 + i, y + (i % 3)]).flat()];
+
+test("guestbook: drawings are numbers on the grid; bad ones, bots and rushers are turned away", async () => {
+  const a = visitor(IPHONE, "41.58.1.2", { "x-vercel-ip-country": "NG", "x-vercel-ip-city": "Lagos" });
+  const sign = (p, who = a) => call("guest.sign", { elapsed: 5000, ...p }, who);
+  assert.equal((await sign({ strokes: [] })).status, 400);
+  assert.equal((await sign({ strokes: [[1, 2, 3]] })).status, 400, "odd number of values");
+  assert.equal((await sign({ strokes: [[500, 2, 3, 4]] })).status, 400, "off the grid");
+  assert.equal((await sign({ strokes: [["<svg>", 2, 3, 4]] })).status, 400, "not a number");
+  assert.equal((await sign({ strokes: [[1, 1, 2, 2]] })).status, 400, "too little to be a drawing");
+  assert.equal((await sign({ strokes: squiggle(), elapsed: 300 })).status, 400, "too quick");
+  assert.equal((await sign({ strokes: squiggle(), website: "spam.com" })).data.ok, true);
+  assert.equal((await db().list("guestbook")).length, 0, "the hidden field: nothing kept");
+  const ok = await sign({ strokes: squiggle(), name: "  Ada <b>Lovelace</b>  " });
+  assert.equal(ok.status, 200, JSON.stringify(ok.data));
+  const [g] = await db().list("guestbook");
+  assert.equal(g.status, "pending"); assert.equal(g.name, "Ada bLovelace/b");
+  assert.deepEqual(g.place, { city: "Lagos", country: "NG" });
+  assert.ok(!JSON.stringify(g).includes("41.58.1.2"), "no IP address kept");
+  await sign({ strokes: squiggle(), showPlace: false }, visitor(IPHONE, "41.58.1.3"));
+  assert.equal((await db().list("guestbook")).find((x) => !x.name).place, null, "they can leave the city off");
+  // three a day each
+  await sign({ strokes: squiggle() }); await sign({ strokes: squiggle() });
+  assert.equal((await sign({ strokes: squiggle() })).status, 429);
+  assert.equal((await call("desk.summary", {}, { cookie: signedIn() })).data.guests, 4);
+});
+
+test("guestbook: putting one up writes the wall into about.html; taking it down and binning", async () => {
+  await withGitHub(async (repo) => {
+    await call("guest.sign", { elapsed: 5000, strokes: squiggle(20, 10).concat([[50, 50]]), name: "Tolu" }, visitor(IPHONE, "41.58.1.2", { "x-vercel-ip-city": "Abuja", "x-vercel-ip-country": "NG" }));
+    const c = { cookie: signedIn() };
+    const [g] = (await call("guest.list", {}, c)).data.guests;
+    assert.equal(g.where, "Abuja");
+    const up = await call("guest.approve", { id: g.id }, c);
+    assert.equal(up.status, 200, JSON.stringify(up.data)); assert.ok(up.data.sha);
+    const wall = JSON.parse(repo.file("data/guestbook.json"));
+    assert.deepEqual(wall.map((x) => [x.id, x.name]), [[g.id, "Tolu"]]);
+    const about = repo.file("about.html");
+    assert.match(about, /<!-- data:guestbook --><div class="gb-wall" data-count="1"><figure class="gb-card"><svg viewBox="0 0 100 66"/);
+    assert.match(about, /<path pathLength="1" style="--d:0\.00s;--t:[\d.]+s" d="M10 10l1 1l1 1l1 -2/);
+    assert.match(about, /d="M50 50h0"/, "a single dot is still drawn");
+    assert.match(about, /<b>Tolu<\/b> · Abuja <time datetime="\d{4}-\d\d-\d\d">/);
+    const down = await call("guest.hide", { id: g.id }, c);
+    assert.ok(down.data.sha);
+    assert.match(repo.file("about.html"), /<!-- data:guestbook --><div class="gb-wall" data-count="0"><\/div><!-- \/data:guestbook -->/);
+    assert.equal((await db().get("guestbook", g.id)).status, "hidden");
+    await call("guest.bin", { id: g.id }, c);
+    assert.equal(await db().get("guestbook", g.id), null);
+  });
+});
+
+test("guestbook: Backstage actions need a session; the wall is empty on the live page until one goes up", async () => {
+  for (const a of ["guest.list", "guest.approve", "guest.hide", "guest.bin"]) assert.equal((await call(a, { id: "x" })).status, 401, a);
+  const about = fs.readFileSync("about.html", "utf8");
+  assert.equal(about.match(/<!-- data:guestbook -->([\s\S]*?)<!-- \/data:guestbook -->/)[1], G.renderGuestbook(JSON.parse(fs.readFileSync("data/guestbook.json", "utf8"))));
+});
+
+// ---------------------------------------------------------------- live presence
+const P = await import("../api/_lib/presence.js");
+test("presence: cursors are shared only with people on the same page, labelled by city; bots and yourself left out", async () => {
+  P._reset();
+  const now = Date.now();
+  const ctx = (ip, extra = {}, t = now, session = null) => ({ ...visitor(IPHONE, ip, extra), now: t, session });
+  const a = ctx("41.58.1.2"), b = ctx("102.89.3.3", { "x-vercel-ip-city": "Abuja" });
+  const moved = await P.sync({ p: "/studio", pts: [-120, 400, 0, -100, 420, 100], s: 300 }, a);
+  assert.deepEqual(moved.others, []); assert.equal(moved.wait, P.FAST, "just moved: check again soon");
+  const seen = await P.sync({ p: "/studio", pts: [] }, b);
+  assert.equal(seen.others.length, 1);
+  assert.deepEqual([seen.others[0].who, seen.others[0].pts, seen.others[0].me], ["lagos", [-120, 400, 0, -100, 420, 100], false]);
+  assert.match(seen.others[0].k, /^[0-9a-f]{6}$/);
+  assert.ok(!JSON.stringify(seen).includes("41.58") && !JSON.stringify(await db().list("presence")).includes("41.58"), "no IP address");
+  assert.equal((await P.sync({ p: "/about", pts: [] }, ctx("102.89.3.4"))).others.length, 0, "another page: nobody");
+  assert.equal((await P.sync({ p: "/studio", pts: [] }, ctx("41.58.1.2", {}, now + 2000))).others.length, 0, "you don't see yourself");
+  assert.equal((await P.sync({ p: "/studio", pts: [1, 2, 3] }, { ...visitor("Googlebot/2.1", "66.249.66.1"), now })).off, true);
+  // Charles, signed in to Backstage, is labelled as himself
+  await P.sync({ p: "/studio", pts: [0, 100, 0] }, ctx("81.2.69.160", {}, now, { e: "owner@example.com" }));
+  const two = await P.sync({ p: "/studio", pts: [] }, ctx("102.89.3.5", {}, now + 10));
+  assert.deepEqual(two.others.map((o) => [o.who, o.me]).sort(), [["charles", true], ["lagos", false]]);
+  // a batch more than 9 seconds old has gone
+  assert.equal((await P.sync({ p: "/studio", pts: [] }, ctx("102.89.3.6", {}, now + 10000))).others.length, 0);
+  assert.deepEqual(P.cleanPts([1, 2, "x"]), []); assert.deepEqual(P.cleanPts([99999, -5, 50]), [3000, 0, 50]);
+  assert.equal(P.cleanPts(Array(300).fill(1)).length, P.MAX_PTS * 3);
+  assert.equal(await P.cleanup(now + 2 * 3600e3), 2, "only people who moved have a record");
+});
+
+test("presence: one call every 1.5 s each, and it switches itself off past the daily budget", async () => {
+  P._reset();
+  const now = Date.now(), a = { ...visitor(IPHONE, "41.58.1.2"), now, session: null };
+  await P.sync({ p: "/", pts: [0, 10, 0] }, a);
+  await P.sync({ p: "/", pts: [5, 15, 0] }, { ...a, now: now + 500 });
+  assert.equal((await db().list("presence"))[0].pts[0], 0, "too soon: not saved");
+  // spend the day's budget
+  const day = (await import("../api/_lib/visits.js")).dayOf(now);
+  await db().set("limits", "presence-" + day, { count: P.BUDGET });
+  let off = null;
+  for (let i = 0; i < 25 && !off; i++) { const r = await P.sync({ p: "/", pts: [] }, { ...visitor(IPHONE, "10.0.0." + i), now: now + 2000 }); if (r.off) off = i; }
+  assert.ok(off !== null && off < 21, "off within one chunk of the budget");
+  assert.equal((await call("presence.sync", { p: "/", pts: [] }, visitor(IPHONE, "10.9.9.9"))).data.off, true, "the API says off too");
 });

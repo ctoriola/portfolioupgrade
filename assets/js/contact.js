@@ -41,6 +41,7 @@
       const done = document.getElementById("message-sent");
       done.querySelector(".cf-first").textContent = data.firstName ? " " + data.firstName : "";
       form.hidden = true; done.hidden = false; done.focus();
+      document.dispatchEvent(new CustomEvent("ct:goal", { detail: { g: "message", to: f.topic.value.replace(/[^\w.\-/]/g, "").slice(0, 40) } }));
     } catch (err) {
       msg.textContent = err.message === "Failed to fetch" ? "Couldn't reach the server. Check your connection, or email me." : err.message;
     }

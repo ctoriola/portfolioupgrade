@@ -161,12 +161,41 @@ export async function beat(p, ctx) {
   return { ok };
 }
 
+// Goals: the things a visit is for. Recorded once per kind and target in a visit.
+export const GOALS = ["message", "email", "project", "code", "social", "guestbook"];
+const MAX_GOALS = 30;
+export async function goal(p, ctx) {
+  const h = ctx.headers || {}, ua = String(h["user-agent"] || "").slice(0, 400);
+  const sid = String(p.s || ""), g = String(p.g || ""), to = small(p.to, 80, /^[\w.\-/]*$/);
+  if (!GOALS.includes(g)) return { ok: false };
+  const mine = [dayOf(ctx.now), dayOf(ctx.now - DAY)].some((day) => sid.startsWith(visitorId(ctx.ip, ua, day) + "-"));
+  if (!mine || !/^[0-9a-f]{16}-[0-9a-z]+$/.test(sid)) return { ok: false };
+  const ok = await db().update("visits", sid, (cur) => {
+    if (!cur) return { value: false, data: undefined };
+    cur.goals = cur.goals || [];
+    if (cur.goals.length >= MAX_GOALS || cur.goals.some((x) => x.g === g && x.to === to)) return { value: true, data: undefined };
+    const page = cur.pages && cur.pages.length ? cur.pages[cur.pages.length - 1].p : "/";
+    cur.goals.push({ g, to, p: page, t: Math.max(0, Math.round((ctx.now - cur.start) / 1000)) });
+    cur.last = ctx.now;
+    return { value: true, data: cur };
+  });
+  return { ok };
+}
+
 // ---------------------------------------------------------------- reading it back
 const bump = (m, k, by = 1) => { const key = String(k || "").slice(0, 120) || "Unknown"; m[key] = (m[key] || 0) + by; };
 export function rollup(day, rows) {
   const r = { day, visitors: new Set(rows.map((x) => x.vid)).size, visits: rows.length, views: 0, dur: 0, bounces: 0,
-    pages: {}, sources: {}, countries: {}, cities: {}, browsers: {}, os: {}, devices: {}, hours: Array(24).fill(0) };
+    pages: {}, sources: {}, countries: {}, cities: {}, browsers: {}, os: {}, devices: {}, hours: Array(24).fill(0),
+    converted: 0, goals: {}, srcConv: {}, opened: {}, goalPages: {} };
   for (const x of rows) {
+    const gs = x.goals || [];
+    if (gs.length) {
+      r.converted++; bump(r.srcConv, x.src);
+      new Set(gs.map((y) => y.g)).forEach((g) => bump(r.goals, g));
+      gs.forEach((y) => { if (y.to) bump(r.opened, y.to); });
+      new Set(gs.map((y) => y.p)).forEach((pg) => bump(r.goalPages, pg));
+    }
     r.views += x.n || 0; r.dur += x.dur || 0; if ((x.n || 0) <= 1) r.bounces++;
     (x.pages || []).forEach((pg) => bump(r.pages, pg.p));
     bump(r.sources, x.src); bump(r.countries, x.country); bump(r.browsers, x.browser); bump(r.os, x.os); bump(r.devices, x.model);
@@ -178,8 +207,8 @@ export function rollup(day, rows) {
 function merge(list) {
   const out = rollup("", []);
   for (const r of list) {
-    for (const k of ["visitors", "visits", "views", "dur", "bounces"]) out[k] += r[k] || 0;
-    for (const k of ["pages", "sources", "countries", "cities", "browsers", "os", "devices"]) for (const [n, v] of Object.entries(r[k] || {})) bump(out[k], n, v);
+    for (const k of ["visitors", "visits", "views", "dur", "bounces", "converted"]) out[k] += r[k] || 0;
+    for (const k of ["pages", "sources", "countries", "cities", "browsers", "os", "devices", "goals", "srcConv", "opened", "goalPages"]) for (const [n, v] of Object.entries(r[k] || {})) bump(out[k], n, v);
     (r.hours || []).forEach((v, h) => { out.hours[h] += v; });
   }
   return out;
@@ -195,7 +224,8 @@ export function view(x, now) {
   const last = x.pages && x.pages.length ? x.pages[x.pages.length - 1].p : "/";
   return { start: x.start, last: x.last, live: !x.away && now - x.last < LIVE_MS, n: x.n, dur: x.dur, page: last,
     pages: (x.pages || []).map((pg) => ({ p: pg.p, t: pg.t, d: pg.d })), browser: x.browser, bv: x.bv, os: x.os, device: x.device, model: x.model,
-    src: x.src, ref: x.ref, country: x.country, region: x.region, city: x.city, screen: x.screen, lang: x.lang };
+    src: x.src, ref: x.ref, country: x.country, region: x.region, city: x.city, screen: x.screen, lang: x.lang,
+    goals: (x.goals || []).map((y) => ({ g: y.g, to: y.to, p: y.p, t: y.t })) };
 }
 
 export async function liveNow(now) {
@@ -221,7 +251,14 @@ export async function stats(range, now) {
   return {
     range, at: now, live,
     totals: { visitors: all.visitors, visits: all.visits, views: all.views, avg: all.visits ? Math.round(all.dur / all.visits) : 0,
-      bounce: all.visits ? Math.round((all.bounces / all.visits) * 100) : 0, pagesPer: all.visits ? Math.round((all.views / all.visits) * 10) / 10 : 0 },
+      bounce: all.visits ? Math.round((all.bounces / all.visits) * 100) : 0, pagesPer: all.visits ? Math.round((all.views / all.visits) * 10) / 10 : 0,
+      converted: all.converted, conv: all.visits ? Math.round((all.converted / all.visits) * 1000) / 10 : 0 },
+    goals: GOALS.map((g) => ({ name: g, count: all.goals[g] || 0 })),
+    // which sources lead somewhere: visits, visits that did something, and the share
+    conversions: Object.entries(all.sources).map(([name, count]) => ({ name, count, conv: all.srcConv[name] || 0 }))
+      .filter((x) => x.conv).sort((a, b) => b.conv - a.conv || a.count - b.count).slice(0, 8)
+      .map((x) => ({ ...x, rate: Math.round((x.conv / x.count) * 100) })),
+    opened: top(all.opened, 8), goalPages: top(all.goalPages, 6),
     series: n === 1 ? all.hours.map((v, h) => ({ label: String(h).padStart(2, "0") + ":00", key: h, visits: v }))
       : per.map((r) => ({ label: r.day, key: r.day, visits: r.visits, visitors: r.visitors, views: r.views })),
     pages: top(all.pages), sources: top(all.sources), countries: top(all.countries), cities: top(all.cities),
