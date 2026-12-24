@@ -3,6 +3,23 @@
 // the new page slides in, dragged by a few cursors gripping its leading edge.
 // Loaded in <head> so it's listening before the new page is first shown.
 // Browsers without View Transitions, or with reduced motion, just load the page.
+// Night mode: after dark in Abuja (7pm to 6am) the site dims. Set here, before
+// the first paint, so a page never flashes light first. A visitor's own choice
+// (the moon / sun on the dock) holds until the next switch: sunset or sunrise.
+(function () {
+  try {
+    const NIGHT_FROM = 19, NIGHT_TO = 6;
+    const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Africa/Lagos" }).format(new Date()));
+    const auto = hour >= NIGHT_FROM || hour < NIGHT_TO;
+    let pick = null;
+    try { pick = JSON.parse(localStorage.getItem("ct-night") || "null"); } catch (e) {}
+    const on = pick && pick.until > Date.now() ? pick.on : auto;
+    const html = document.documentElement;
+    html.classList.toggle("night", on);
+    window.CTNight = { auto: auto, from: NIGHT_FROM, to: NIGHT_TO, hour: hour };
+  } catch (e) {}
+})();
+
 (function () {
   if (!("onpagereveal" in window)) return;
   // the dock's order sets the direction: going right slides left, and back again
