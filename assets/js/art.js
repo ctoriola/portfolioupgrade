@@ -23,11 +23,11 @@
       'There\'s more where this came from: event films, livestream clips, decks and the rest. Email me at <a href="mailto:toriola333@gmail.com">toriola333@gmail.com</a> and I\'ll share what fits what you\'re building.' },
   ];
 
-  // the Guestbook folder: drawings visitors left on the About page, published into
+  // the Doodle wall folder: drawings visitors left on the About page, published into
   // #guestbook-wall by Backstage
   const gbSource = document.getElementById("guestbook-wall");
   const gbCount = gbSource ? +(gbSource.querySelector(".gb-wall") || { dataset: {} }).dataset.count || 0 : 0;
-  if (gbSource) FOLDERS.push({ id: "guestbook", name: "Guestbook", pos: [0.30, 0.05], guestbook: true, full: gbCount > 0 });
+  if (gbSource) FOLDERS.push({ id: "guestbook", name: "Doodle wall", pos: [0.30, 0.05], guestbook: true, full: gbCount > 0 });
 
   const desk = document.getElementById("desktop");
   const els = {};
@@ -62,7 +62,7 @@
   function openGuestbook(f) {
     const body = document.createElement("div");
     body.innerHTML = '<p class="note">' + (gbCount ? "Drawn by visitors, in the same pen as the dock's. " : "No drawings yet. ") +
-      '<a href="/about#guestbook">Sign the guestbook</a> on the About page and I\'ll pin yours up here.</p>' + gbSource.innerHTML;
+      '<a href="/about#doodle-wall">Draw one</a> on the About page, or on any page with the dock\'s pen, and I\'ll pin it up here.</p>' + gbSource.innerHTML;
     window.Desk.open({
       id: f.id, title: f.name, count: gbCount ? gbCount + (gbCount === 1 ? " drawing" : " drawings") : "", body: body, bodyClass: "gb-win",
       onOpen: function (win) { if (window.CTGuestbook) window.CTGuestbook.wall(win); },

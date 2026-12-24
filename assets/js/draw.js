@@ -8,7 +8,7 @@
    - One input canvas on top takes every stroke and routes it to the layer
      under the pointer. Strokes are saved per page and per layer.
    - The eraser removes the points it touches and splits strokes there.
-   - "Send to guestbook" fits everything drawn on the page onto the guestbook's
+   - "Pin to the doodle wall" fits everything drawn on the page onto the guestbook's
      100 × 66 grid, shows exactly that, and sends it like the About pad does. */
 (function () {
   "use strict";
@@ -251,7 +251,7 @@
     '<button type="button" data-cursor="pen" aria-pressed="false"><span data-px="pen" data-scale="1.4" data-ink="#2f5bff"></span><span class="lbl">Pen</span></button>' +
     '<button type="button" data-cursor="eraser" aria-pressed="false"><span data-px="eraser" data-scale="1.4" data-ink="#2f5bff"></span><span class="lbl">Eraser</span></button>' +
     '<span class="sep"></span>' +
-    '<button type="button" data-send disabled><span data-px="mail" data-scale="1.4" data-ink="#2f5bff"></span><span class="lbl">Send to guestbook</span></button>' +
+    '<button type="button" data-send disabled><span data-px="mail" data-scale="1.4" data-ink="#2f5bff"></span><span class="lbl">Pin to the doodle wall</span></button>' +
     '<button type="button" class="danger" data-clear><span data-px="trash" data-scale="1.4"></span><span class="lbl" data-clear-lbl>Clear page</span></button>' +
     '<button type="button" class="done" data-done><span data-px="close" data-scale="1.3" data-ink="#fff"></span>Done</button>';
 
@@ -287,7 +287,7 @@
     syncSend();
   }
 
-  // ---------- send to the guestbook ----------
+  // ---------- pin it to the doodle wall (the guestbook) ----------
   const GW = 100, GH = 66, G_MAX = 1500, G_MIN = 12, G_STROKES = 80, G_PAD = 4;
   const inkCount = function () { return layers.reduce(function (a, L) { return a + L.strokes.reduce(function (b, st) { return b + st.length; }, 0); }, 0); };
   function syncSend() {
@@ -364,19 +364,19 @@
       sheet = document.createElement("div");
       sheet.className = "ink-send";
       sheet.setAttribute("role", "dialog");
-      sheet.setAttribute("aria-label", "Send your drawing to the guestbook");
+      sheet.setAttribute("aria-label", "Pin your drawing to the doodle wall");
       sheet.innerHTML =
         '<form class="ink-send-form" novalidate>' +
-          '<p class="ink-send-title">Send this to the guestbook</p>' +
-          '<div class="gb-paper inked"><canvas width="' + GW + '" height="' + GH + '" role="img" aria-label="Your drawing, as it will look in the guestbook"></canvas></div>' +
+          '<p class="ink-send-title">Pin this to the doodle wall</p>' +
+          '<div class="gb-paper inked"><canvas width="' + GW + '" height="' + GH + '" role="img" aria-label="Your drawing, as it will look on the doodle wall"></canvas></div>' +
           '<label class="cf-field"><span>Your name <em>optional</em></span><input name="name" maxlength="30" autocomplete="name"></label>' +
           '<label class="gb-place"><input type="checkbox" name="showPlace" checked><span>Show the city I\'m sending from</span></label>' +
           '<div class="cf-hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>' +
-          '<p class="ink-send-fine">Charles sees it first. Once he puts it up, it\'s in the Guestbook folder on the <a class="link" href="/art">art page</a>.</p>' +
+          '<p class="ink-send-fine">Charles sees it first. Once he pins it up, it\'s in the Doodle wall folder on the <a class="link" href="/art">art page</a>.</p>' +
           '<div class="ink-send-acts"><button class="btn-touch" type="submit"><span data-px="pen" data-scale="1.2" data-ink="#fff"></span>send it</button><button class="gb-cancel" type="button">cancel</button></div>' +
           '<p class="cf-msg" role="status" aria-live="polite"></p>' +
         '</form>' +
-        '<div class="ink-send-done" hidden tabindex="-1"><p>Sent, thank you! It goes up on the <a class="link" href="/art">art page</a> once Charles has seen it.</p><button class="gb-cancel" type="button">close</button></div>';
+        '<div class="ink-send-done" hidden tabindex="-1"><p>Sent, thank you! Once Charles has seen it, it goes up on the doodle wall on the <a class="link" href="/art">art page</a>.</p><button class="gb-cancel" type="button">close</button></div>';
       document.body.appendChild(sheet);
       if (window.PX) window.PX.renderIcons(sheet);
       sheet.querySelectorAll(".gb-cancel").forEach(function (b) { b.addEventListener("click", closeSend); });
