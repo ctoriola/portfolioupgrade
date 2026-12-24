@@ -12,6 +12,5 @@ export async function summary() {
     unread: messages.filter((m) => !m.read && !m.deletedAt && !m.spam && !m.archived).length,
     pending: invites.filter((s) => s.status === "pending" && !s.deletedAt).length,
     bin: notes.filter((n) => n.deletedAt).length + logos.length + invites.filter((s) => s.deletedAt).length + messages.filter((m) => m.deletedAt).length,
-    staged: 0, // the publish tray arrives with the rocket (Phase H)
   };
 }

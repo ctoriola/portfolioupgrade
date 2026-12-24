@@ -807,13 +807,286 @@
     return w;
   }
 
-  function openPublish() {
-    appWindow("publish", "Publish", "rocket", soon("rocket", 3, "Nothing waiting to go live", "",
-      "Changes you make wait here in a tray. Press the rocket and they all go live in one go, and it watches the site until they show up."));
+  // ---------- Launchpad: put what you're building in the Spotlight ----------
+  const VERDICT = { building: "Building", paused: "Paused", finished: "Looks finished", quiet: "Quiet" };
+  const SITE_V = (document.querySelector('link[href*="/assets/css/backstage.css"]') || { href: "" }).href.split("v=")[1] || "";
+  function sinceText(iso) {
+    const d = Math.floor((Date.now() - Date.parse(iso)) / 864e5);
+    return !(d >= 0) ? "" : d === 0 ? "today" : d === 1 ? "yesterday" : d < 30 ? d + " days ago" : Math.round(d / 30) + (Math.round(d / 30) === 1 ? " month ago" : " months ago");
   }
+  function sparkline(weeks) {
+    const box = el("span", "bs-spark"); box.setAttribute("aria-hidden", "true");
+    const max = Math.max.apply(null, [1].concat(weeks || []));
+    (weeks || []).forEach(function (n) { box.appendChild(el("i", "l" + (n ? Math.max(1, Math.ceil((n / max) * 6)) : 0))); });
+    return box;
+  }
+
+  async function openLaunchpad() {
+    const w = appWindow("launchpad", "Launchpad", "rocket", '<div class="bs-soon"><p class="bs-loading">Fuelling up…</p></div>');
+    if (w._built) return w;
+    w._built = true;
+    const target = w.querySelector(".window-body");
+    let info;
+    try { info = await B.rpc("launchpad.get"); } catch (e) { target.innerHTML = '<div class="bs-soon"><p>' + esc(e.message) + "</p></div>"; w._built = false; return w; }
+    const L = info.limits;
+    let scan = info.scan, showAll = false, busy = false;
+
+    target.innerHTML =
+      '<div class="bs-lp">' +
+      '<div class="bs-lp-top">' +
+        '<div class="bs-pad" aria-hidden="true"><div class="bs-sky"><i></i><i></i><i></i><i></i><i></i></div><div class="bs-beam"></div>' +
+        '<div class="bs-ship"><span data-px="rocket" data-scale="4"></span><b class="bs-flame"><i></i><i></i><i></i></b></div>' +
+        '<div class="bs-smoke"><i></i><i></i><i></i><i></i></div><div class="bs-ground"></div></div>' +
+        '<div class="bs-lp-now"></div>' +
+      "</div>" +
+      STEPS +
+      '<div class="bs-lp-edit" hidden></div>' +
+      '<div class="bs-lp-repos"><div class="bs-lp-head"><h4>Your repos</h4><span class="bs-fine bs-lp-when"></span><button type="button" class="bs-link bs-lp-rescan">Rescan</button></div>' +
+        '<ul class="bs-lp-list" aria-label="Repos, most likely in progress first"></ul><button type="button" class="bs-link bs-lp-more" hidden></button></div>' +
+      '<div class="bs-history"><h4>Recent launches</h4><ul></ul></div></div>';
+    PX.renderIcons(target);
+    const q = (sel) => target.querySelector(sel);
+    const pad = q(".bs-pad"), edit = q(".bs-lp-edit");
+    const phase = function (name) { pad.className = "bs-pad " + name + (info.spotlight && info.spotlight.repo && !name ? " lit" : ""); };
+
+    function drawNow() {
+      const box = q(".bs-lp-now"), sp = info.spotlight || {};
+      box.innerHTML = "";
+      phase("");
+      if (!sp.repo) {
+        box.appendChild(el("p", "bs-lp-label", "In the Spotlight"));
+        box.appendChild(el("h3", "", "Nothing yet"));
+        box.appendChild(el("p", "bs-fine", "Pick what you're building from your repos below. It goes on your home page, between the intro and your builds, with its latest commits."));
+        return;
+      }
+      box.appendChild(el("p", "bs-lp-label", "In the Spotlight since " + fmtDay(Date.parse(sp.since + "T12:00:00Z"))));
+      box.appendChild(el("h3", "", sp.title));
+      box.appendChild(el("p", "bs-fine", sp.pitch));
+      const acts = el("div", "bs-lp-acts");
+      const ed = el("button", "bs-btn bs-btn-quiet", "Edit"); ed.type = "button";
+      ed.addEventListener("click", async function () {
+        let r = scan && scan.repos.find(function (x) { return x.name === sp.repo && !x.light; });
+        if (!r) { try { r = (await B.rpc("launchpad.repo", { name: sp.repo })).repo; } catch (e) { return fail(e); } }
+        openEditor(r, sp);
+      });
+      const see = el("a", "bs-link", "see it"); see.href = "/#now"; see.target = "_blank"; see.rel = "noopener";
+      const down = el("button", "bs-link bs-danger", "Take it down"); down.type = "button";
+      down.addEventListener("click", function () {
+        if (!window.confirm("Take " + sp.title + " out of the Spotlight? The section disappears from your home page.")) return;
+        go(function () { return B.rpc("launchpad.clear"); }, function (j) { return !j.repo; }, "/", "The Spotlight is off.");
+      });
+      [ed, see, down].forEach(function (n) { acts.appendChild(n); });
+      box.appendChild(acts);
+    }
+
+    function row(r) {
+      const li = el("li", "bs-lp-repo is-" + r.verdict + (info.spotlight && info.spotlight.repo === r.name ? " is-lit" : ""));
+      const top = el("div", "bs-lp-repo-top");
+      top.appendChild(el("b", "", r.name));
+      top.appendChild(el("span", "bs-pill is-" + r.verdict, VERDICT[r.verdict] || r.verdict));
+      if (r.private) top.appendChild(el("span", "bs-pill", "private"));
+      if (info.spotlight && info.spotlight.repo === r.name) top.appendChild(el("span", "bs-pill is-lit", "in the Spotlight"));
+      if (r.weeks) top.appendChild(sparkline(r.weeks));
+      li.appendChild(top);
+      if (r.light) li.appendChild(el("p", "bs-fine", (r.description ? r.description + " · " : "") + "last push " + sinceText(r.pushedAt)));
+      else {
+        if (r.description || (r.suggest && r.suggest.pitch)) li.appendChild(el("p", "bs-lp-desc", r.description || r.suggest.pitch));
+        li.appendChild(el("p", "bs-fine", r.reasons.join(" · ")));
+      }
+      const lit = info.spotlight && info.spotlight.repo === r.name;
+      const b = el("button", r.light ? "bs-link" : "bs-btn bs-btn-quiet", r.light ? "Take a closer look" : lit ? "Edit" : "Put it in the Spotlight"); b.type = "button";
+      b.addEventListener("click", async function () {
+        if (!r.light) return openEditor(r, info.spotlight && info.spotlight.repo === r.name ? info.spotlight : null);
+        b.disabled = true; b.textContent = "Looking…";
+        try { const full = (await B.rpc("launchpad.repo", { name: r.name })).repo; Object.assign(r, full, { light: false }); drawList(); }
+        catch (e) { fail(e); b.disabled = false; b.textContent = "Take a closer look"; }
+      });
+      li.appendChild(b);
+      return li;
+    }
+    function drawList() {
+      const ul = q(".bs-lp-list"), more = q(".bs-lp-more");
+      ul.innerHTML = "";
+      if (!scan) { ul.appendChild(el("li", "bs-fine", "Looking through your repos…")); more.hidden = true; return; }
+      q(".bs-lp-when").textContent = "scanned " + (Date.now() - scan.at < 90e3 ? "just now" : sinceText(new Date(scan.at).toISOString()).replace("today", "earlier today"));
+      const looked = scan.repos.filter(function (r) { return !r.light; }), rest = scan.repos.filter(function (r) { return r.light; });
+      const shown = showAll ? scan.repos : looked.filter(function (r) { return r.verdict !== "finished"; });
+      if (!shown.length) ul.appendChild(el("li", "bs-fine", "Nothing looks in progress. Show everything to pick one anyway."));
+      shown.forEach(function (r) { ul.appendChild(row(r)); });
+      const hidden = scan.repos.length - shown.length;
+      more.hidden = !hidden && !showAll;
+      more.textContent = showAll ? "Show only what looks in progress" : "Show everything (" + hidden + " more" + (rest.length ? ", including quiet ones" : "") + ")";
+    }
+    async function runScan(fresh) {
+      const btn = q(".bs-lp-rescan"); btn.disabled = true;
+      if (fresh || !scan) { scan = null; drawList(); }
+      try { scan = await B.rpc("launchpad.scan", { fresh: !!fresh }); } catch (e) { fail(e); q(".bs-lp-list").innerHTML = ""; q(".bs-lp-list").appendChild(el("li", "bs-fine", e.message)); }
+      btn.disabled = false; drawList();
+    }
+    q(".bs-lp-rescan").addEventListener("click", function () { runScan(true); });
+    q(".bs-lp-more").addEventListener("click", function () { showAll = !showAll; drawList(); });
+
+    function drawHistory() {
+      const ul = q(".bs-history ul"); ul.innerHTML = "";
+      if (!info.history.length) { ul.appendChild(el("li", "bs-fine", "Nothing yet. Your launches will be listed here.")); return; }
+      info.history.forEach(function (h) {
+        const li = el("li");
+        li.appendChild(el("time", "", new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" }).format(new Date(h.at))));
+        li.appendChild(el("span", "", h.summary));
+        if (h.url) { const a = el("a", "bs-link", "commit"); a.href = h.url; a.target = "_blank"; a.rel = "noopener"; li.appendChild(a); }
+        ul.appendChild(li);
+      });
+    }
+
+    // launch (or take down), with the rocket
+    async function go(send, check, see, okText) {
+      if (busy) return; busy = true;
+      phase("ignite"); B.sound("launch");
+      const t0 = Date.now();
+      const out = await goLive(target, {
+        send: async function () { const o = await send(); await new Promise(function (r) { setTimeout(r, Math.max(0, 900 - (Date.now() - t0))); }); return o; },
+        url: "/data/spotlight.json", see: see, check: check,
+        saved: function (o) { phase("up"); D.icons.launchpad && D.icons.launchpad.classList.add("flying"); info.spotlight = o.spotlight; if (o.history) info.history = o.history; drawHistory(); setTimeout(function () { if (pad.classList.contains("up")) phase("away"); }, 1400); },
+      });
+      busy = false;
+      if (D.icons.launchpad) D.icons.launchpad.classList.remove("flying");
+      if (!out) { phase("fizzle"); setTimeout(function () { phase(""); }, 900); return null; }
+      if (out.unchanged) { phase(""); return out; }
+      edit.hidden = true; q(".bs-lp-repos").hidden = false;
+      if (out.live) {
+        phase("land"); B.sound("land"); toast(okText);
+        setTimeout(function () { drawNow(); drawList(); }, 1300);
+      } else { drawNow(); drawList(); }
+      return out;
+    }
+
+    // ---- the editor, with a live preview of the section
+    function openEditor(r, existing) {
+      const sg = r.suggest || {}, ex = existing && existing.repo === r.name ? existing : null;
+      const v = {
+        title: ex ? ex.title : sg.title || r.name, pitch: ex ? ex.pitch : sg.pitch || "", now: ex ? ex.now : "",
+        progress: ex ? ex.progress : sg.progress, next: (ex ? ex.next : sg.next || []).map(function (n) { return { text: n.text, done: !!n.done }; }),
+        stack: (ex ? ex.stack : r.stack || []).join(", "), live: ex ? ex.live || "" : r.homepage || "",
+        showCode: ex ? !!ex.code || ex.showCode !== false && !r.private : !r.private, showCommits: ex ? ex.showCommits !== false : !r.private,
+        started: ex ? ex.started || "" : sg.started || "",
+      };
+      if (v.progress == null) v.progress = null;
+      q(".bs-lp-repos").hidden = true; edit.hidden = false; edit.innerHTML = "";
+      const f = el("form", "bs-lp-form"); f.noValidate = true;
+      f.innerHTML =
+        '<div class="bs-lp-fields">' +
+        '<h4>' + esc(r.name) + (r.private ? ' <span class="bs-pill">private</span>' : "") + "</h4>" +
+        '<label class="bs-field"><span>Title <em class="c-title"></em></span><input class="f-title" autocomplete="off"></label>' +
+        '<label class="bs-field"><span>What it is <em class="c-pitch"></em></span><textarea class="f-pitch" rows="3"></textarea></label>' +
+        '<label class="bs-field"><span>Right now <em class="c-now"></em></span><input class="f-now" placeholder="e.g. Wiring up payments, so contributions land on their own" autocomplete="off"></label>' +
+        '<div class="bs-lp-chips"></div>' +
+        '<div class="bs-field"><span>Progress</span><div class="bs-lp-prog"><label class="bs-kcheck"><input type="checkbox" class="f-showprog"> Show it</label><input type="range" class="f-prog" min="0" max="100" step="5"><output class="o-prog"></output></div></div>' +
+        '<div class="bs-field"><span>Next up <em>up to ' + L.next + ', tick what\'s done</em></span><ul class="bs-lp-next"></ul><button type="button" class="bs-link f-addnext">+ Add one</button></div>' +
+        '<div class="bs-kedit-row"><label class="bs-field"><span>Stack</span><input class="f-stack" placeholder="TypeScript, Next.js" autocomplete="off"></label>' +
+        '<label class="bs-field"><span>Started</span><input type="date" class="f-started"></label></div>' +
+        '<label class="bs-field"><span>Preview link <em>optional</em></span><input class="f-live" placeholder="https://" autocomplete="off" inputmode="url"></label>' +
+        '<label class="bs-kcheck"><input type="checkbox" class="f-commits"> Show my latest commit messages</label>' +
+        '<label class="bs-kcheck"><input type="checkbox" class="f-code"> Link to the code' + (r.private ? " (it's a private repo)" : "") + "</label>" +
+        '<div class="bs-kedit-go"><button type="submit" class="bs-btn">Launch to the Spotlight</button><button type="button" class="bs-link f-cancel">Cancel</button></div>' +
+        "</div>" +
+        '<div class="bs-lp-preview"><div class="bs-lp-ptabs" role="tablist" aria-label="Preview size"><button type="button" role="tab" aria-selected="true" data-w="1200">Laptop</button><button type="button" role="tab" aria-selected="false" data-w="390">Phone</button></div>' +
+        '<div class="bs-lp-frame"><iframe title="Preview of the Spotlight on your home page" tabindex="-1"></iframe></div><p class="bs-fine bs-lp-perr"></p></div>';
+      edit.appendChild(f);
+      const qq = (sel) => f.querySelector(sel);
+      qq(".f-title").value = v.title; qq(".f-pitch").value = v.pitch; qq(".f-now").value = v.now;
+      qq(".f-title").maxLength = L.title; qq(".f-pitch").maxLength = L.pitch; qq(".f-now").maxLength = L.now;
+      qq(".f-showprog").checked = v.progress !== null; qq(".f-prog").value = v.progress === null ? 50 : v.progress;
+      qq(".f-stack").value = v.stack; qq(".f-started").value = v.started; qq(".f-live").value = v.live;
+      qq(".f-commits").checked = v.showCommits; qq(".f-code").checked = v.showCode && !r.private; qq(".f-code").disabled = !!r.private;
+      // "Right now" ideas from the latest commits
+      const chips = qq(".bs-lp-chips");
+      (r.commits || []).slice(0, 3).forEach(function (c) {
+        const b = el("button", "bs-lp-chip", c.msg); b.type = "button"; b.title = "Use this";
+        b.addEventListener("click", function () { qq(".f-now").value = c.msg.replace(/\.$/, "").slice(0, L.now); changed(); });
+        chips.appendChild(b);
+      });
+      if (chips.children.length) chips.insertBefore(el("span", "bs-fine", "From your commits:"), chips.firstChild);
+
+      function drawNext() {
+        const ul = qq(".bs-lp-next"); ul.innerHTML = "";
+        v.next.forEach(function (n, i) {
+          const li = el("li"); const cb = el("input"); cb.type = "checkbox"; cb.checked = n.done; cb.setAttribute("aria-label", "Done");
+          const t = el("input"); t.value = n.text; t.maxLength = L.nextText; t.setAttribute("aria-label", "Next up " + (i + 1));
+          const x = el("button", "bs-link", "Remove"); x.type = "button";
+          cb.addEventListener("change", function () { n.done = cb.checked; changed(); });
+          t.addEventListener("input", function () { n.text = t.value; changed(); });
+          x.addEventListener("click", function () { v.next.splice(i, 1); drawNext(); changed(); });
+          [cb, t, x].forEach(function (z) { li.appendChild(z); }); ul.appendChild(li);
+        });
+        qq(".f-addnext").hidden = v.next.length >= L.next;
+      }
+      qq(".f-addnext").addEventListener("click", function () { v.next.push({ text: "", done: false }); drawNext(); qq(".bs-lp-next li:last-child input:not([type])").focus(); });
+      drawNext();
+
+      function entry() {
+        return {
+          title: qq(".f-title").value, pitch: qq(".f-pitch").value, now: qq(".f-now").value,
+          progress: qq(".f-showprog").checked ? +qq(".f-prog").value : null,
+          next: v.next.filter(function (n) { return n.text.trim(); }), stack: qq(".f-stack").value, started: qq(".f-started").value,
+          live: qq(".f-live").value, showCommits: qq(".f-commits").checked, showCode: qq(".f-code").checked,
+        };
+      }
+      function counts() {
+        qq(".c-title").textContent = qq(".f-title").value.length + "/" + L.title;
+        qq(".c-pitch").textContent = qq(".f-pitch").value.length + "/" + L.pitch;
+        qq(".c-now").textContent = qq(".f-now").value.length + "/" + L.now;
+        qq(".o-prog").textContent = qq(".f-showprog").checked ? qq(".f-prog").value + "%" : "hidden";
+        qq(".f-prog").disabled = !qq(".f-showprog").checked;
+      }
+      // the preview: the server renders the section exactly as it will be, shown in a frame with the site's own styles
+      const frame = qq("iframe"), wrap = qq(".bs-lp-frame");
+      let width = 1200, timer = 0, seq = 0;
+      function fit() {
+        const doc = frame.contentDocument; if (!doc || !doc.body) return;
+        const k = Math.min(1, wrap.clientWidth / width);
+        frame.width = width; frame.height = Math.max(200, doc.documentElement.scrollHeight);
+        frame.style.transform = "scale(" + k + ")";
+        wrap.style.height = Math.ceil(frame.height * k) + "px";
+      }
+      async function render() {
+        const my = ++seq;
+        let out;
+        try { out = await B.rpc("launchpad.preview", { entry: entry(), repo: { name: r.name, private: r.private, url: r.url, commits: r.commits, weeks: r.weeks, pushedAt: r.pushedAt } }); qq(".bs-lp-perr").textContent = ""; }
+        catch (e) { qq(".bs-lp-perr").textContent = e.message; return; }
+        if (my !== seq) return;
+        frame.onload = function () { fit(); setTimeout(fit, 400); };
+        frame.srcdoc = '<!doctype html><html lang="en" class="js"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+          '<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Silkscreen&family=Young+Serif&display=swap" rel="stylesheet">' +
+          '<link rel="stylesheet" href="/assets/css/style.css?v=' + SITE_V + '"></head><body class="spot-preview">' + out.html +
+          '<script src="/assets/js/common.js?v=' + SITE_V + '"><\/script><script src="/assets/js/spotlight.js?v=' + SITE_V + '"><\/script></body></html>';
+      }
+      function changed() { counts(); clearTimeout(timer); timer = setTimeout(render, 350); }
+      f.addEventListener("input", changed); f.addEventListener("change", changed);
+      qq(".bs-lp-ptabs").addEventListener("click", function (e) {
+        const b = e.target.closest("button"); if (!b) return;
+        f.querySelectorAll(".bs-lp-ptabs button").forEach(function (x) { x.setAttribute("aria-selected", String(x === b)); });
+        width = +b.dataset.w; wrap.classList.toggle("phone", width < 600); fit(); setTimeout(fit, 300);
+      });
+      if (window.ResizeObserver) new ResizeObserver(fit).observe(wrap);
+      qq(".f-cancel").addEventListener("click", function () { edit.hidden = true; q(".bs-lp-repos").hidden = false; });
+      f.addEventListener("submit", function (e) {
+        e.preventDefault();
+        const en = entry();
+        go(function () { return B.rpc("launchpad.launch", { name: r.name, entry: en }); },
+          function (j) { return j.repo === r.name && j.title === en.title.replace(/\s+/g, " ").trim(); }, "/#now", "Live: " + en.title.trim() + " is in the Spotlight.");
+      });
+      counts(); render();
+      qq(".f-title").focus();
+    }
+
+    drawNow(); drawHistory(); drawList();
+    runScan(false);
+    return w;
+  }
+
   function openHelp() {
     const keys = [["N", "New sticky note"], ["S", "Status"], ["L", "Logo wall"], ["K", "Kind words"], ["M", "Mailbox"],
-      ["P", "Publish"], ["B", "Bin"], ["O", "Tidy the icons"], ["Esc", "Close the top window"], ["?", "This list"]];
+      ["P", "Launchpad"], ["B", "Bin"], ["O", "Tidy the icons"], ["Esc", "Close the top window"], ["?", "This list"]];
     appWindow("help", "Keyboard shortcuts", "folderOpen", '<dl class="bs-keys">' +
       keys.map(function (k) { return "<dt><kbd>" + k[0] + "</kbd></dt><dd>" + k[1] + "</dd>"; }).join("") +
       "</dl><p class=\"bs-fine\">Drag a note by its top edge, and drop it on the bin to throw it away.</p>");
@@ -905,7 +1178,7 @@
     { id: "logos", label: "Logo wall", key: "l", px: "grid", scale: 5, open: openLogos },
     { id: "kind", label: "Kind words", key: "k", px: "bubble", scale: 3.4, open: openKind, badge: "pending" },
     { id: "mail", label: "Mailbox", key: "m", px: "mail", scale: 3, open: openMail, badge: "unread" },
-    { id: "publish", label: "Publish", key: "p", px: "rocket", scale: 2.6, open: openPublish, badge: "staged" },
+    { id: "launchpad", label: "Launchpad", key: "p", px: "rocket", scale: 2.6, open: openLaunchpad },
     { id: "note", label: "New note", key: "n", px: "note", scale: 3.6, open: function () { newNote(); } },
     { id: "bin", label: "Bin", key: "b", px: "trash", scale: 4.4, open: openBin, badge: "bin" },
   ];

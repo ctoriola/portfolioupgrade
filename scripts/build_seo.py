@@ -118,6 +118,23 @@ def _availability(s):
     if s.get("state") == "heads-down":
         return "Availability: Heads down on current work; enquiries are welcome, replies may be slower." + note
     return "Availability: Open to new contract and freelance work." + note
+# The Spotlight (data/spotlight.json), from Backstage's Launchpad. Same wording as
+# renderNowBuilding() in api/_lib/render.js; a test checks the two agree.
+try:
+    _sp = json.load(open("data/spotlight.json", encoding="utf-8"))
+except FileNotFoundError:
+    _sp = {}
+def _now_building(s):
+    if not s.get("repo"):
+        return ""
+    out = "Now building: %s. %s." % (s["title"], re.sub(r"[.\s]+$", "", s["pitch"]))
+    if isinstance(s.get("progress"), int) and not isinstance(s.get("progress"), bool):
+        out += " About %d%% done." % s["progress"]
+    if s.get("code"):
+        out += " Code: " + s["code"]
+    elif s.get("live"):
+        out += " Preview: " + s["live"]
+    return out + "\n"
 llms = """# Charles Toriola
 
 > Charles Toriola is a design engineer and creative lead based in Abuja, Nigeria: a full stack developer, graphic designer, videographer and multimedia specialist in one person. He builds web apps end to end, designs brand identities and posters, shoots and grades event films, and runs multi-camera livestream production. He is Creative Lead at PrimeTEK Group and takes on contract and freelance work in Abuja and remotely.
@@ -125,7 +142,7 @@ llms = """# Charles Toriola
 Roles: %(roles)s.
 Location: Abuja, FCT, Nigeria.
 %(availability)s
-Contact: toriola333@gmail.com · +234 816 629 5770 · %(base)s/about
+%(now_building)sContact: toriola333@gmail.com · +234 816 629 5770 · %(base)s/about
 
 ## What he does
 
@@ -144,6 +161,6 @@ Contact: toriola333@gmail.com · +234 816 629 5770 · %(base)s/about
 ## Case studies
 
 %(cases)s
-""" % dict(roles=", ".join(ROLES), base=BASE, cases="\n".join(case_lines), availability=_availability(_st))
+""" % dict(roles=", ".join(ROLES), base=BASE, cases="\n".join(case_lines), availability=_availability(_st), now_building=_now_building(_sp))
 open("llms.txt", "w", encoding="utf-8").write(llms)
 print("llms.txt")

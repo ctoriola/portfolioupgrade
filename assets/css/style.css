@@ -259,6 +259,123 @@ html:not(.js) .intro-skip { display: none; }
 /* ==========================================================
    HOME — work list
    ========================================================== */
+/* ==========================================================
+   The Spotlight: what I'm building right now (Backstage's Launchpad
+   writes it between the data:spotlight markers in index.html)
+   ========================================================== */
+.spotlight { position: relative; background: var(--bg); padding: 30px 24px 150px; isolation: isolate; }
+.spotlight::before { /* a soft stage light falling on the card */
+  content: ""; position: absolute; z-index: -1; left: 50%; top: -40px; width: min(1200px, 100%); height: 640px; transform: translateX(-50%);
+  background: radial-gradient(46% 58% at 50% 0%, #ffffff 0%, rgba(255,255,255,.7) 38%, rgba(255,255,255,0) 72%);
+  pointer-events: none;
+}
+.spot-head { max-width: 1080px; margin: 0 auto 22px; padding: 0 10px; }
+.spot-head .work-kicker { margin: 0; }
+.spot {
+  display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 380px); gap: 56px; justify-content: center; align-items: stretch;
+  max-width: 1080px; margin: 0 auto; padding: 40px;
+  background: #f7f7f7; border: 1px solid rgba(0,0,0,.06); border-radius: 34px;
+  box-shadow: 0 40px 70px -50px rgba(0,0,0,.45), 0 1px 0 #fff inset;
+}
+
+/* the screen: a live git log */
+.spot-screen {
+  display: flex; flex-direction: column; min-height: 400px;
+  background: #0a0a0a; border-radius: var(--radius-card); overflow: hidden;
+  font-family: var(--f-mono); color: #bdbdbd;
+  box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 18px 40px -22px rgba(0,0,0,.45);
+}
+.spot-bar { display: flex; gap: 6px; align-items: center; padding: 14px 18px; border-bottom: 1px solid #1c1c1c; font-size: 11px; color: #777; }
+.spot-bar > i { width: 8px; height: 8px; border-radius: 50%; background: #333; }
+.spot-bar > span { margin-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spot-live { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-weight: 400; color: #9a9a9a; flex: none; }
+.spot-live em { font-style: normal; }
+.spot-live i { width: 7px; height: 7px; background: #6cff8f; box-shadow: 0 0 10px rgba(108,255,143,.6); animation: spot-blink 1.4s steps(2, jump-none) infinite; }
+.spot-live.is-active i { background: #ffd84a; box-shadow: 0 0 10px rgba(255,216,74,.5); }
+.spot-live.is-paused i { background: #555; box-shadow: none; animation: none; }
+.spot-info { align-self: center; }
+.spot-log { list-style: none; margin: 0; padding: 10px 18px 18px; font-size: clamp(10.5px, 1vw, 12.5px); }
+.spot-log li { display: grid; grid-template-columns: 5.4em minmax(0, 1fr) auto; gap: 1.1em; padding: .62em 0; border-bottom: 1px solid #161616; white-space: nowrap; }
+.spot-log li:last-child { border-bottom: 0; }
+.spot-log code { font: inherit; color: #ffd84a; }
+.spot-log span { overflow: hidden; text-overflow: ellipsis; color: #dcdcdc; }
+.spot-log time { color: #5f5f5f; }
+.spot-log li:first-child span { color: #fff; }
+.spot-log li:first-child span::after { /* the cursor, after the newest commit */
+  content: ""; display: inline-block; width: .55em; height: 1.05em; margin-left: .35em; vertical-align: -.18em;
+  background: #6cff8f; animation: spot-blink 1s steps(2, jump-none) infinite;
+}
+.spot-log li.spot-quiet { display: block; white-space: normal; border: 0; }
+.spot-log li.spot-quiet span { color: #777; }
+.spot-log li.spot-quiet span::after { display: none; }
+/* the 12-week chart fills whatever height the screen has left */
+.spot-weeks { flex: 1; min-height: 64px; display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; align-items: end; padding: 12px 18px 0; border-top: 1px solid #161616; }
+.spot-weeks i { display: block; height: 2px; background: #222; transform-origin: 50% 100%; }
+.spot-weeks i[class^="l"]:not(.l0) { background: repeating-linear-gradient(to top, #2f5bff 0 6px, transparent 6px 8px); }
+.spot-weeks .l1 { height: 16.6%; } .spot-weeks .l2 { height: 33.3%; } .spot-weeks .l3 { height: 50%; }
+.spot-weeks .l4 { height: 66.6%; } .spot-weeks .l5 { height: 83.3%; } .spot-weeks .l6 { height: 100%; }
+.spot-weeks i:last-child:not(.l0) { background: repeating-linear-gradient(to top, #6cff8f 0 6px, transparent 6px 8px); }
+.spot-scale { display: flex; justify-content: space-between; gap: 10px; margin: 0; padding: 10px 18px 16px; font-size: 10.5px; color: #555; }
+.spot-scale b { color: #fff; font-weight: 400; }
+
+/* the words */
+.spot-info .p-meta { flex-wrap: wrap; gap: 6px 22px; }
+.spot-title { font-family: var(--f-serif); font-weight: 400; font-size: clamp(32px, 3.6vw, 46px); line-height: 1.02; letter-spacing: -.02em; margin: 0 0 16px; }
+.spot-pitch { margin: 0 0 24px; color: var(--muted); font-size: 15.5px; line-height: 1.6; }
+.spot-now { margin: 0 0 26px; font-size: 16px; line-height: 1.5; color: var(--ink-2); }
+.spot-now span, .spot-next p { display: block; margin: 0 0 8px; font-family: var(--f-pixel); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--blue); }
+.spot-progress { display: flex; align-items: center; gap: 16px; margin: 0 0 28px; }
+.spot-blocks { position: relative; display: flex; gap: 3px; flex: 1; max-width: 280px; padding-top: 4px; }
+.spot-blocks > i { flex: 1; height: 12px; background: #e1e1e1; }
+.spot-blocks > i.on { background: var(--blue); }
+.spot-pen { position: relative; flex: none; width: 0; height: 12px; }
+.spot-pen > span { position: absolute; left: -3px; bottom: 9px; } /* the nib touches the end of the bar */
+.spot-progress b { font-family: var(--f-pixel); font-weight: 400; font-size: 12px; }
+.spot-next p { color: var(--muted); }
+.spot-next ul { list-style: none; margin: 0 0 30px; padding: 0; display: grid; gap: 9px; font-size: 14.5px; color: var(--ink-2); }
+.spot-next li { display: flex; align-items: center; gap: 11px; }
+.spot-next li i { flex: none; width: 12px; height: 12px; border: 2px solid #bdbdbd; }
+.spot-next li.done { color: var(--muted); text-decoration: line-through; text-decoration-color: #c9c9c9; }
+.spot-next li.done i { border-color: var(--blue); background: var(--blue); box-shadow: inset 0 0 0 2px #f7f7f7; }
+
+/* coming into view: the log types in, the bars stack up, the pen draws the progress */
+html.js .spot:not(.on) .spot-log li { opacity: 0; transform: translateY(6px); }
+.spot .spot-log li { transition: opacity .35s var(--ease), transform .35s var(--ease); }
+.spot .spot-log li:nth-child(2) { transition-delay: .12s; } .spot .spot-log li:nth-child(3) { transition-delay: .24s; }
+.spot .spot-log li:nth-child(4) { transition-delay: .36s; } .spot .spot-log li:nth-child(5) { transition-delay: .48s; }
+html.js .spot:not(.on) .spot-weeks i { transform: scaleY(0); }
+.spot .spot-weeks i { transition: transform .5s steps(4); }
+html.js .spot:not(.on) .spot-blocks > i.on { background: #e1e1e1; }
+.spot .spot-blocks > i { transition: background-color 0s; }
+html.js .spot:not(.on) .spot-pen > span { opacity: 0; transform: translateX(-14px); }
+.spot .spot-pen > span { transition: opacity .3s .9s, transform .5s .9s var(--ease); }
+@keyframes spot-blink { 50% { opacity: 0; } }
+
+@media (max-width: 960px) {
+  .spot { grid-template-columns: minmax(0, 1fr); gap: 34px; padding: 28px; max-width: 640px; }
+  .spot-screen { min-height: 0; }
+  .spot-weeks { flex: none; height: 96px; }
+}
+@media (max-width: 640px) {
+  .spotlight { padding: 10px 14px 90px; }
+  .spot-head { padding: 0 4px; margin-bottom: 16px; }
+  .spot { padding: 14px 14px 26px; border-radius: 26px; gap: 26px; }
+  .spot-screen { border-radius: 18px; }
+  .spot-info { padding: 0 8px; }
+  .spot-bar > span { display: none; }
+  .spot-log li { grid-template-columns: minmax(0, 1fr) auto; }
+  .spot-log code { display: none; }
+  .spot-title { font-size: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spot .spot-log li, .spot .spot-weeks i, .spot .spot-pen > span { transition: none !important; }
+  .spot-live i, .spot-log li:first-child span::after { animation: none; }
+}
+/* Backstage's preview frame */
+.spot-preview { background: var(--bg); }
+.spot-preview .dock, .spot-preview .dock-fade, .spot-preview .ink { display: none !important; }
+.spot-preview .spotlight { padding: 24px 16px 40px; }
+
 .work {
   background: var(--bg-2);
   padding: 160px 24px 220px;

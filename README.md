@@ -40,10 +40,11 @@ Backstage (private admin at `/backstage`)
 - `backstage.html`, `assets/js/backstage.js`, `assets/css/backstage.css`: lock screen, sign-in with an emailed 6-digit code, and the desktop
 - `api/rpc.js`: the one server function (Vercel). Every action is `POST /api/rpc` with `{ action, payload }`, only from the site's own pages
 - `api/_lib/`: settings, signed session cookie, rate limits, Firestore (REST, no dependencies), Resend email, GitHub commits, page markers and renderers
-- `data/*.json`: published content (status, client logos, testimonials). Pages hold it between `<!-- data:NAME -->` markers; Backstage rewrites only what's inside them and commits the change
+- `data/*.json`: published content (status, client logos, testimonials, the Spotlight). Pages hold it between `<!-- data:NAME -->` markers; Backstage rewrites only what's inside them and commits the change
 - Apps: Status (`api/_lib/status.js`, plus `api/cron.js`, a daily job that ends bookings and breaks), Logo wall (`api/_lib/logos.js`) and Kind words (`api/_lib/kind.js`)
 - `kind-words.html`, `assets/js/kind-words.js`: the testimonial form a client opens from their private, single-use invite link; submissions wait privately until approved in Backstage
 - Mailbox (`api/_lib/mail.js`): the contact form on the About page sends through `/api/rpc` with JavaScript, or posts to `api/contact.js` without it (landing on `message-sent.html`); messages are kept in Firestore with an email alert
+- Launchpad (`api/_lib/repos.js`, `api/_lib/spotlight.js`): scans Charles's GitHub repos for work in progress (recent commits, README checklists, starter READMEs), and puts the chosen one in the Spotlight: the "Now building" section on the home page (`data/spotlight.json`, the `data:spotlight` marker, and a line in `llms.txt`). `assets/js/spotlight.js` keeps its commit log fresh through the public `spotlight.pulse` action (cached for 10 minutes). Private repos are only seen when the optional read-only `GITHUB_READ_TOKEN` is set; in development the repos come from `tests/fixtures/repos.json`
 - `firestore.rules`: denies all direct access; only the server touches the private data
 - Settings live in Vercel's environment variables (names in `.env.example`, never values in the repo)
 
