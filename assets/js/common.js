@@ -839,9 +839,10 @@
     sky(day);
   }
 
-  // drawn in the photo's own pixels (482 × 786), so it stays on his head at any size:
+  // drawn in the photo's own pixels (482 × 786), so it stays on his head at any size.
+  // The canvas reaches past the photo on every side (Safari clips what spills out of an svg):
   // the front of the brim (175, 440 in the hat picture) sits on his hairline
-  const HAT = '<svg class="festive-prop festive-hat" viewBox="0 0 482 786" aria-hidden="true" focusable="false">' +
+  const HAT = '<svg class="festive-prop festive-hat" viewBox="-120 -160 722 946" aria-hidden="true" focusable="false">' +
     '<g transform="translate(126 120) rotate(14) scale(.4) translate(-175 -440)">' +
     '<image href="/assets/img/festive-hat.webp" width="640" height="465"/></g></svg>';
 
@@ -854,7 +855,7 @@
         for (let x = 0; x < 5; x++) if (row[x] === "1") px += '<rect x="' + (i * 6 + x) * 4.6 + '" y="' + y * 4.6 + '" width="4.7" height="4.7"/>';
       });
     });
-    return '<svg class="festive-prop festive-glasses" viewBox="0 0 482 786" aria-hidden="true" focusable="false">' +
+    return '<svg class="festive-prop festive-glasses" viewBox="-120 -160 722 946" aria-hidden="true" focusable="false">' +
       '<g transform="translate(2 5) rotate(-5 180 150)">' +
       '<path d="M214 146L270 128" stroke="#e8b931" stroke-width="5" stroke-linecap="round"/>' +
       '<g transform="translate(124 92) scale(1.08)" fill="#f4c542" stroke="#5c3f00" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round">' + px + '</g>' +
