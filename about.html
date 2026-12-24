@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Silkscreen&family=Young+Serif&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/style.css?v=202612270000">
+<link rel="stylesheet" href="/assets/css/style.css?v=202612270100">
 <link rel="expect" href="#ready" blocking="render">
 <script src="/assets/js/arrive.js?v=202612262100"></script>
 <script type="application/ld+json">
@@ -86,6 +86,50 @@
       <dt>GitHub</dt><dd><a href="https://github.com/ctoriola" target="_blank" rel="noopener">@ctoriola</a></dd>
       <dt>LinkedIn</dt><dd><a href="https://www.linkedin.com/in/charles-toriola-36b64b283" target="_blank" rel="noopener">Charles Toriola</a></dd>
     </dl>
+    <section class="brief" id="start" aria-labelledby="brief-title" hidden>
+      <div class="brief-intro">
+        <h3 id="brief-title">Start a project</h3>
+        <p>Not sure what to write? Four quick questions and I'll write the message for you. You can change anything before you send it.</p>
+        <button class="btn-touch brief-go" type="button"><span data-px="rocket" data-scale="1.2"></span>start a project</button>
+      </div>
+      <form class="brief-steps" hidden novalidate aria-live="polite">
+        <div class="brief-bar" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <fieldset class="brief-step" data-step="1"><legend>What do you need? <em>pick any</em></legend>
+          <div class="brief-chips">
+            <label><input type="checkbox" name="need" value="a logo or brand identity"><span>Logo or identity</span></label>
+            <label><input type="checkbox" name="need" value="a website"><span>Website</span></label>
+            <label><input type="checkbox" name="need" value="an app or software"><span>App or software</span></label>
+            <label><input type="checkbox" name="need" value="an event film"><span>Event film</span></label>
+            <label><input type="checkbox" name="need" value="livestream production"><span>Livestream</span></label>
+            <label><input type="checkbox" name="need" value="not sure yet"><span>Not sure yet</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="brief-step" data-step="2" hidden><legend>Where is it now?</legend>
+          <div class="brief-chips">
+            <label><input type="radio" name="stage" value="It's just an idea so far."><span>Just an idea</span></label>
+            <label><input type="radio" name="stage" value="It exists, but it needs a refresh."><span>Exists, needs a refresh</span></label>
+            <label><input type="radio" name="stage" value="It's half built and needs finishing."><span>Half built</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="brief-step" data-step="3" hidden><legend>When do you need it?</legend>
+          <div class="brief-chips">
+            <label><input type="radio" name="when" value="as soon as possible"><span>As soon as possible</span></label>
+            <label><input type="radio" name="when" value="within a month"><span>Within a month</span></label>
+            <label><input type="radio" name="when" value="in the next few months"><span>In a few months</span></label>
+            <label><input type="radio" name="when" value="no rush"><span>No rush</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="brief-step" data-step="4" hidden><legend>Tell me a little about it</legend>
+          <label class="cf-field"><span>What is it, and who is it for? <em>optional</em></span><input name="what" maxlength="300" placeholder="A bakery in Wuse that wants to take orders online"></label>
+          <label class="cf-field"><span>Budget, if you have one in mind <em>optional</em></span><input name="budget" maxlength="80"></label>
+        </fieldset>
+        <div class="brief-nav">
+          <button class="gb-cancel brief-back" type="button">back</button>
+          <button class="btn-touch brief-next" type="submit"><span class="lbl">next</span></button>
+          <span class="brief-of dim"></span>
+        </div>
+      </form>
+    </section>
     <form class="contact-form" id="message" action="/api/contact" method="post" aria-labelledby="message-title">
       <h3 id="message-title">Send a message</h3>
       <div class="cf-row">
@@ -135,6 +179,7 @@
 <script src="/assets/js/draw.js?v=202612262100"></script>
 <script src="/assets/js/stickers.js?v=202611061439"></script>
 <script src="/assets/js/contact.js?v=202612260900"></script>
+<script src="/assets/js/brief.js?v=202612270100"></script>
 <script src="/assets/js/about.js?v=202612250300"></script>
 <script src="/assets/js/guestbook.js?v=202612262300"></script></body>
 </html>
