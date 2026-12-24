@@ -76,6 +76,9 @@ const ACTIONS = {
   "presence.sync": { run: presence.sync, access: "public", maxBody: 4 * 1024 },
   "visits.stats": { run: visits.stats, access: "admin" },
   "visits.live": { run: visits.live, access: "admin" },
+  "digest.get": { run: visits.digestGet, access: "admin" },
+  "digest.set": { run: visits.digestSet, access: "admin" },
+  "digest.send": { run: visits.digestSend, access: "admin" },
   "security.get": { run: security.get, access: "admin" },
   "security.signOutOthers": { run: security.signOutOthers, access: "admin" },
 };
