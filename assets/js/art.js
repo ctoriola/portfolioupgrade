@@ -19,7 +19,24 @@
       ["/assets/img/photos/charles-park.webp", "Abuja", "Portrait"],
       ["/assets/img/photos/charles-palms.webp", "Palms", "Portrait"],
     ] },
-    { id: "more", name: "More work", pos: [0.22, 0.05], note:
+    { id: "rejected", name: "Rejected logos", pos: [0.22, 0.05], square: true, note:
+      "Logos that didn't make the cut. Every brand goes through a few before the one that ships.", items: [
+      ["/assets/img/rejected/primetek-ssc-target.webp", "PrimeTEK Safety & Security", "Target mark"],
+      ["/assets/img/rejected/primetek-ssc-horse.webp", "PrimeTEK Safety & Security", "Knight mark"],
+      ["/assets/img/rejected/chrome-monogram.webp", "Chrome monogram", "Mirrored letters"],
+      ["/assets/img/rejected/dml.webp", "Dynamic Manufacturers", "Wordmark"],
+      ["/assets/img/rejected/idml.webp", "IDML", "Gear wordmark"],
+      ["/assets/img/rejected/evonix-blue.webp", "EVoNix Autos", "Blue and lime"],
+      ["/assets/img/rejected/evonix-teal.webp", "EVoNix Autos", "Teal"],
+      ["/assets/img/rejected/primecornerstone.webp", "Primecornerstone", "Open corner"],
+      ["/assets/img/rejected/flame-mark.webp", "Flame mark", "Gradient flames"],
+      ["/assets/img/rejected/le-consulting-serif.webp", "LE Consulting", "Serif monogram"],
+      ["/assets/img/rejected/le-consulting-diamond.webp", "LE Consulting", "Diamond monogram"],
+      ["/assets/img/rejected/zero.webp", "Zero", "Peak mark"],
+      ["/assets/img/rejected/khavohd-ateliers.webp", "Khavohd Ateliers", "Pixel steps"],
+      ["/assets/img/rejected/elpanthomath.webp", "El-Panthomath", "Four quarters"],
+    ] },
+    { id: "more", name: "More work", pos: [0.30, 0.05], note:
       'There\'s more where this came from: event films, livestream clips, decks and the rest. Email me at <a href="mailto:toriola333@gmail.com">toriola333@gmail.com</a> and I\'ll share what fits what you\'re building.' },
   ];
 
@@ -27,7 +44,7 @@
   // #guestbook-wall by Backstage
   const gbSource = document.getElementById("guestbook-wall");
   const gbCount = gbSource ? +(gbSource.querySelector(".gb-wall") || { dataset: {} }).dataset.count || 0 : 0;
-  if (gbSource) FOLDERS.push({ id: "guestbook", name: "Doodle wall", pos: [0.30, 0.05], guestbook: true, full: gbCount > 0 });
+  if (gbSource) FOLDERS.push({ id: "guestbook", name: "Doodle wall", pos: [0.38, 0.05], guestbook: true, full: gbCount > 0 });
 
   const desk = document.getElementById("desktop");
   const els = {};
@@ -39,7 +56,7 @@
       const el = els[f.id];
       if (mobile) {
         el.style.left = (16 + (i % 3) * 100) + "px";
-        el.style.top = (80 + Math.floor(i / 3) * 110 + (i === 4 ? 60 : 0)) + "px";
+        el.style.top = (80 + Math.floor(i / 3) * 110) + "px";
       } else {
         el.style.left = Math.round(f.pos[0] * W) + "px";
         el.style.top = Math.round(f.pos[1] * H + 40) + "px";
@@ -78,7 +95,7 @@
         (it[4] ? ' · <a href="' + it[4] + '">case study</a>' : "") + "</span></figcaption></figure>";
     });
     window.Desk.open({
-      id: f.id, title: f.name, count: f.items ? f.items.length + " items" : "", body: body, bodyClass: f.wide ? "wide" : "",
+      id: f.id, title: f.name, count: f.items ? f.items.length + " items" : "", body: body, bodyClass: f.wide ? "wide" : f.square ? "square" : "",
       onOpen: function (win) {
         win.querySelectorAll("figure button").forEach(function (b) {
           b.addEventListener("click", function () { lightbox(f.items[+b.dataset.i]); });
