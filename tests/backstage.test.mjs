@@ -1009,3 +1009,100 @@ test("visitors: the numbers for today, 7 and 30 days, with finished days saved o
 test("visitors admin actions need a session", async () => {
   for (const a of ["visits.stats", "visits.live"]) assert.equal((await call(a, {})).status, 401, a);
 });
+
+// ---------------------------------------------------------------- hardening
+const sec = await import("../api/_lib/security.js");
+async function signIn(headers = {}) {
+  await call("auth.sendCode", { email: "owner@example.com" });
+  const r = await call("auth.verifyCode", { email: "owner@example.com", code: lastCode() }, { headers });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  return cookieFrom(r);
+}
+
+test("hardening: every sign-in is recorded and emailed, with the device and place", async () => {
+  sec.forgetCache();
+  await signIn({ "user-agent": IPHONE, "x-vercel-ip-country": "NG", "x-vercel-ip-city": "Abuja" });
+  const mail = outbox().at(-1);
+  assert.equal(mail.subject, "New sign-in to Backstage");
+  assert.match(mail.text, /iPhone · Safari\nAbuja, Nigeria\n/);
+  assert.match(mail.text, /Sign out other devices/);
+  const g = await call("security.get", {}, { cookie: signedIn() });
+  assert.equal(g.data.signins.length, 1);
+  assert.deepEqual([g.data.signins[0].model, g.data.signins[0].city], ["iPhone", "Abuja"]);
+});
+
+test("hardening: wrong codes raise an alert at 5 and lock sign-in for the day at 15", async () => {
+  sec.forgetCache();
+  await call("auth.sendCode", { email: "owner@example.com" });
+  const right = lastCode(), wrong = right === "000000" ? "111111" : "000000";
+  for (let i = 0; i < 5; i++) await call("auth.verifyCode", { email: "owner@example.com", code: wrong });
+  assert.equal(outbox().at(-1).subject, "Wrong Backstage codes were entered today");
+  // other addresses never count (and never get codes)
+  await call("auth.verifyCode", { email: "someone@else.com", code: wrong });
+  assert.equal((await db().get("authFails", "wrong-" + V.dayOf(Date.now()))).count, 5);
+  await db().incr("authFails", "wrong-" + V.dayOf(Date.now()), "count", 9);
+  await call("auth.verifyCode", { email: "owner@example.com", code: wrong });
+  assert.equal(outbox().at(-1).subject, "Backstage sign-in is locked for today");
+  // locked: even a correct, fresh code is refused today
+  await db().del("limits", (await db().list("limits")).find(() => true)?.id || "x");
+  for (const l of await db().list("limits")) await db().del("limits", l.id);
+  await call("auth.sendCode", { email: "owner@example.com" });
+  const r = await call("auth.verifyCode", { email: "owner@example.com", code: lastCode() });
+  assert.equal(r.status, 429); assert.match(r.data.error, /locked until midnight/);
+  // tomorrow is a new day
+  await db().del("authFails", "wrong-" + V.dayOf(Date.now()));
+  assert.equal(await sec.lockedToday(Date.now()), false);
+});
+
+test("hardening: 'sign out other devices' ends every other session, and this one carries on", async () => {
+  sec.forgetCache();
+  const phone = COOKIE + "=" + makeSession("owner@example.com", Date.now() - 60e3);
+  const laptop = COOKIE + "=" + makeSession("owner@example.com", Date.now() - 1000);
+  const out = await call("security.signOutOthers", {}, { cookie: laptop });
+  assert.equal(out.status, 200);
+  const fresh = cookieFrom(out);
+  assert.ok(fresh.startsWith(COOKIE + "="));
+  // the phone is out: admin actions refused, auth.me says signed out, and its cookie is cleared
+  assert.equal((await call("notes.list", {}, { cookie: phone })).status, 401);
+  const me = await call("auth.me", {}, { cookie: phone });
+  assert.equal(me.data.signedIn, false); assert.ok(me.cookies.some((c) => /^bs_session=;/.test(c)));
+  // the old laptop cookie is out too, but the fresh one it was given works
+  assert.equal((await call("notes.list", {}, { cookie: laptop })).status, 401);
+  assert.equal((await call("notes.list", {}, { cookie: fresh })).status, 200);
+  // signing in again afterwards works
+  const again = await signIn();
+  assert.equal((await call("notes.list", {}, { cookie: again })).status, 200);
+  sec.forgetCache();
+});
+
+test("hardening: the health check includes the database's own rules", async () => {
+  const h = await call("health", {});
+  assert.equal(h.data.rules, true);
+  assert.deepEqual(Object.keys(h.data).sort(), ["database", "email", "github", "ok", "rules", "secrets"], "yes or no answers only");
+});
+
+test("hardening: security headers on every page, and the home page's one inline script is allowed by its hash", async () => {
+  const v = JSON.parse(fs.readFileSync("vercel.json", "utf8"));
+  const rule = (path) => v.headers.filter((h) => new RegExp("^" + h.source + "$").test(path)).flatMap((h) => h.headers);
+  const get = (path, key) => rule(path).filter((h) => h.key === key).map((h) => h.value);
+  const pages = execFileSync("git", ["ls-files", "*.html"], { encoding: "utf8" }).trim().split("\n").filter((f) => !f.startsWith("scripts/"));
+  const crypto = await import("node:crypto");
+  for (const f of pages) {
+    const path = "/" + f.replace(/\.html$/, "").replace(/^index$/, "");
+    const csp = get(path, "Content-Security-Policy");
+    assert.equal(csp.length, 1, path + " has exactly one policy");
+    for (const k of ["X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy"]) assert.equal(get(path, k).length, 1, path + " " + k);
+    // every inline script is allowed by its hash; nothing else inline runs
+    const html = fs.readFileSync(f, "utf8");
+    for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+      const h = "'sha256-" + crypto.createHash("sha256").update(m[1]).digest("base64") + "'";
+      assert.ok(csp[0].includes(h), path + ": an inline script isn't allowed by the policy (move it to a file, or add " + h + ")");
+    }
+    assert.doesNotMatch(html, / on[a-z]+="/, path + " has an inline event handler");
+  }
+  assert.match(get("/backstage", "Content-Security-Policy")[0], /script-src 'self';/);
+  assert.match(get("/", "Content-Security-Policy")[0], /frame-ancestors 'self'/);
+  // working files aren't served
+  const ignore = fs.readFileSync(".vercelignore", "utf8");
+  for (const f of ["tests/", "scripts/", "README.md", ".env.example", "firestore.rules"]) assert.ok(ignore.includes(f), f);
+});

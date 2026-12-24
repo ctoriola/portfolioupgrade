@@ -1251,6 +1251,39 @@
     return w;
   }
 
+  // ---------- the padlock: recent sign-ins, sign out other devices ----------
+  async function openSecurity() {
+    const w = appWindow("security", "Security", "lock", '<div class="bs-soon"><p class="bs-loading">Checking…</p></div>');
+    if (w._built) return w;
+    w._built = true;
+    const target = w.querySelector(".window-body");
+    let info;
+    try { info = await B.rpc("security.get"); } catch (e) { target.innerHTML = '<div class="bs-soon"><p>' + esc(e.message) + "</p></div>"; w._built = false; return w; }
+    target.innerHTML = '<div class="bs-sec"><h4>Recent sign-ins</h4><ul class="bs-sec-list"></ul>' +
+      '<div class="bs-sec-out"><button type="button" class="bs-btn bs-btn-quiet">Sign out other devices</button><p class="bs-fine">Signs out every phone and computer except this one. Use it if you lose a device or see a sign-in you don\'t recognise.</p></div>' +
+      '<ul class="bs-sec-facts"><li>Sign-in codes go only to your email, work once and expire after 10 minutes.</li><li>After 5 wrong codes in a day you get an email; after 15, sign-in locks until midnight (Abuja time).</li><li>You get an email for every new sign-in. Each sign-in lasts 7 days on that device.</li></ul></div>';
+    const ul = target.querySelector(".bs-sec-list");
+    let names = null; try { names = new Intl.DisplayNames(["en"], { type: "region" }); } catch (e) { /* old browser */ }
+    if (!info.signins.length) ul.appendChild(el("li", "bs-fine", "None recorded yet. Sign-ins from now on are listed here."));
+    info.signins.forEach(function (s) {
+      const li = el("li", s.at === info.issued ? "is-this" : "");
+      const who = el("span", "bs-vz-who");
+      who.appendChild(el("strong", "", s.model + " · " + s.browser));
+      const where = s.country ? (s.city ? s.city + ", " : "") + ((names && names.of(s.country)) || s.country) : "Place unknown";
+      who.appendChild(el("span", "bs-fine", where + (s.at === info.issued ? " · this device" : "") + (s.at < info.notBefore ? " · signed out" : "")));
+      li.appendChild(who);
+      li.appendChild(el("time", "", new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" }).format(new Date(s.at))));
+      ul.appendChild(li);
+    });
+    target.querySelector(".bs-sec-out button").addEventListener("click", async function () {
+      if (!window.confirm("Sign out every other phone and computer? This one stays signed in.")) return;
+      const b = this; b.disabled = true;
+      try { await B.rpc("security.signOutOthers"); B.sound("pop"); toast("Every other device is signed out."); w._built = false; D.close(w); openSecurity(); }
+      catch (e) { fail(e); b.disabled = false; }
+    });
+    return w;
+  }
+
   function openHelp() {
     const keys = [["N", "New sticky note"], ["S", "Status"], ["L", "Logo wall"], ["K", "Kind words"], ["M", "Mailbox"],
       ["P", "Launchpad"], ["V", "Visitors"], ["B", "Bin"], ["O", "Tidy the icons"], ["Esc", "Close the top window"], ["?", "This list"]];
@@ -1537,6 +1570,7 @@
     buildIcons();
     $("bar-status").addEventListener("click", openStatus);
     $("help").addEventListener("click", openHelp);
+    $("security").addEventListener("click", openSecurity);
     $("sound").addEventListener("click", function () { B.setSound(!B.soundOn()); drawSound(); });
     let rt = 0;
     window.addEventListener("resize", function () {

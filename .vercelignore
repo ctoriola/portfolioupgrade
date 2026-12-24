@@ -1,4 +1,7 @@
+# Files the site doesn't serve (Vercel uploads everything else)
 tests/
-scripts/dev-server.mjs
+scripts/
 .env.example
 firestore.rules
+netlify.toml
+README.md
