@@ -2,6 +2,7 @@
 import { db } from "../db.js";
 import { limit } from "../limit.js";
 import * as V from "../visits.js";
+import * as D from "../digest.js";
 
 export async function hit(p, ctx) {
   await limit("visit:" + ctx.ip, 300, 3600e3, "Slow down a little.");
@@ -23,3 +24,11 @@ export async function stats(p, ctx) {
   return data;
 }
 export async function live(_p, ctx) { return { live: await V.liveNow(ctx.now), at: ctx.now }; }
+
+// the weekly email: on or off, and "send me one now"
+export const digestGet = () => D.settings();
+export const digestSet = (p) => D.setOn(p.on !== false);
+export async function digestSend(_p, ctx) {
+  await limit("digest-now", 4, 3600e3, "That's a few already. Try again in a while.");
+  return D.sendNow(ctx.now);
+}

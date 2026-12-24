@@ -1433,3 +1433,46 @@ test("start a project: four questions write the contact message, and Visitors co
   assert.ok(GOALS.includes("brief"));
   assert.match(fs.readFileSync("assets/js/backstage-desk.js", "utf8"), /brief: \["Built a project brief"/);
 });
+
+test("weekly email: Mondays only, once a week, the week before in Abuja time; Backstage can turn it off or send one now", async () => {
+  const D = await import("../api/_lib/digest.js");
+  // Monday 28 Dec 2026, 00:05 in Abuja = Sunday 27 Dec 23:05 UTC (when the daily job runs)
+  const monday = Date.parse("2026-12-27T23:05:00Z");
+  assert.deepEqual(D.lastWeek(monday), ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"]);
+  assert.deepEqual(D.lastWeek(Date.parse("2026-12-30T10:00:00Z")), D.lastWeek(monday), "any day of the week means the same last full week");
+  const mk = (id, start, extra) => db().set("visits", id, { day: V.dayOf(start), start, last: start + 60e3, away: true, vid: id.slice(0, 2), pages: [{ p: "/", t: 0, d: 30 }, { p: "/work/fipco", t: 31, d: 60 }], n: 2, dur: 90,
+    browser: "Chrome", os: "Android", device: "phone", model: "TECNO", src: "WhatsApp", ref: "", country: "NG", region: "FC", city: "Abuja", screen: "", lang: "", ...extra });
+  await mk("aa-1", Date.parse("2026-12-24T10:00:00Z"), { goals: [{ g: "brief", to: "build", p: "/about", t: 1 }, { g: "message", to: "build", p: "/about", t: 2 }] });
+  await mk("bb-1", Date.parse("2026-12-24T11:00:00Z"), { src: "Google" });
+  await mk("cc-1", Date.parse("2026-12-26T09:00:00Z"), {});
+  await mk("dd-1", Date.parse("2026-12-16T09:00:00Z"), {});   // the week before: for the comparison
+  await mk("ee-1", Date.parse("2026-12-28T09:00:00Z"), {});   // this week: not in it
+  await db().set("messages", "m1", { name: "Ada", email: "ada@example.com", topic: "build", message: "Hello there", createdAt: Date.parse("2026-12-24T10:01:00Z"), read: false, spam: false, archived: false, deletedAt: null });
+  await db().set("messages", "m2", { name: "Spam", email: "x@example.com", topic: "other", message: "buy now", createdAt: Date.parse("2026-12-24T10:01:00Z"), read: false, spam: true, archived: false, deletedAt: null });
+  await db().set("guestbook", "g1", { status: "pending", strokes: [], createdAt: monday - 864e5 });
+  const d = await D.build(monday);
+  assert.equal(d.subject, "Your week: 3 visits, 1 message, 1 doodle waiting");
+  assert.match(d.text, /21 Dec to 27 Dec 2026 \(Abuja time\)/);
+  assert.match(d.text, /Visits: 3 from 3 people, up 200% on the week before\./);
+  assert.match(d.text, /Busiest day: Thursday 24 Dec, with 2 visits\./);
+  assert.match(d.text, /1 visit did something \(33\.3%\):\n  Sent a message: 1\n  Built a project brief: 1/);
+  assert.match(d.text, /Where they came from:\n  WhatsApp: 2\n  Google: 1/);
+  assert.match(d.text, /Messages this week: 1 \(1 unread in the Mailbox\)\n  Doodles waiting to go up: 1/);
+  assert.doesNotMatch(d.text, /\*|<b>/, "plain text");
+  assert.doesNotMatch(d.text, /What they opened:\n  build/, "a message's topic isn't something they opened");
+  // the daily job: not on other days, once on Monday, never twice
+  assert.deepEqual(await D.maybeSend(monday - 864e5), { sent: false, why: "not Monday" });
+  assert.equal((await D.maybeSend(monday)).sent, true);
+  assert.equal(outbox().at(-1).to, "owner@example.com"); assert.equal(outbox().at(-1).subject, d.subject);
+  assert.deepEqual(await D.maybeSend(monday + 3600e3), { sent: false, why: "already sent" });
+  // Backstage
+  const c = { cookie: signedIn() };
+  assert.equal((await call("digest.get", {}, c)).data.on, true);
+  assert.equal((await call("digest.get", {})).status, 401, "admin only");
+  assert.equal((await call("digest.set", { on: false }, c)).data.on, false);
+  assert.deepEqual(await D.maybeSend(monday + 7 * 864e5), { sent: false, why: "off" });
+  const now = await call("digest.send", {}, c);
+  assert.equal(now.status, 200); assert.match(now.data.subject, /^Your week: /);
+  // the daily job runs it
+  assert.match(fs.readFileSync("api/cron.js", "utf8"), /await weeklyEmail\(Date\.now\(\)\)/);
+});

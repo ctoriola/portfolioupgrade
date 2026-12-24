@@ -204,7 +204,7 @@ export function rollup(day, rows) {
   }
   return r;
 }
-function merge(list) {
+export function merge(list) {
   const out = rollup("", []);
   for (const r of list) {
     for (const k of ["visitors", "visits", "views", "dur", "bounces", "converted"]) out[k] += r[k] || 0;
@@ -233,7 +233,7 @@ export async function liveNow(now) {
   return rows.filter((x) => !x.away).sort((a, b) => a.start - b.start).map((x) => view(x, now));
 }
 
-async function dayRollup(day, now) {
+export async function dayRollup(day, now) {
   const done = now >= dayStart(day) + DAY + 3600e3; // the day is over (plus an hour for late visits)
   if (done) { const saved = await db().get("visitdays", day); if (saved) return saved; }
   const r = rollup(day, await db().list("visits", { where: ["day", "==", day], limit: 3000 }));

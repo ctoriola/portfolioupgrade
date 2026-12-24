@@ -1134,6 +1134,7 @@
       '<div class="bs-vz-lists bs-vz-main"></div>' +
       '<div class="bs-vz-recent"><h4>Visits</h4><ul></ul></div>' +
       '<p class="bs-fine bs-vz-foot"><span>No cookies, and IP addresses are never stored: each visitor gets an anonymous ID that changes every day. Visits are forgotten after 90 days.</span> <span class="bs-vz-me"></span></p>' +
+      '<p class="bs-fine bs-vz-digest"></p>' +
       "</div>";
     const q = (sel) => target.querySelector(sel);
     RANGES.forEach(function (r) {
@@ -1152,6 +1153,28 @@
       box.appendChild(b);
     }
     drawMe();
+
+    // the weekly email (Mondays): on or off, and a test one now
+    async function drawDigest(note) {
+      const box = q(".bs-vz-digest");
+      let d = null;
+      try { d = await B.rpc("digest.get"); } catch (e) { box.textContent = ""; return; }
+      box.innerHTML = "";
+      box.appendChild(document.createTextNode(d.on ? "Weekly email: on. Every Monday you get a summary of the week before. " : "Weekly email: off. "));
+      const t = el("button", "bs-link", d.on ? "Turn it off" : "Turn it on"); t.type = "button";
+      t.addEventListener("click", async function () { t.disabled = true; try { await B.rpc("digest.set", { on: !d.on }); } catch (e) { /* shown below */ } drawDigest(); });
+      box.appendChild(t);
+      box.appendChild(document.createTextNode(" · "));
+      const now = el("button", "bs-link", "Send me one now"); now.type = "button";
+      now.addEventListener("click", async function () {
+        now.disabled = true; now.textContent = "Sending…";
+        try { const r = await B.rpc("digest.send"); drawDigest("Sent: \u201c" + r.subject + "\u201d"); }
+        catch (e) { drawDigest(e.message); }
+      });
+      box.appendChild(now);
+      if (note) box.appendChild(el("span", "bs-vz-dnote", " " + note));
+    }
+    drawDigest();
 
     function drawLive() {
       const n = liveRows.length;
