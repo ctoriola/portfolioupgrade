@@ -19,7 +19,7 @@
       ["/assets/img/photos/charles-park.webp", "Abuja", "Portrait"],
       ["/assets/img/photos/charles-palms.webp", "Palms", "Portrait"],
     ] },
-    { id: "rejected", name: "Rejected logos", pos: [0.22, 0.05], square: true, note:
+    { id: "rejected", name: "Rejected logos", pos: [0.22, 0.05], square: true, strip: true, note:
       "Logos that didn't make the cut. Every brand goes through a few before the one that ships.", items: [
       ["/assets/img/rejected/primetek-ssc-target.webp", "PrimeTEK Safety & Security", "Target mark"],
       ["/assets/img/rejected/primetek-ssc-horse.webp", "PrimeTEK Safety & Security", "Knight mark"],
@@ -95,13 +95,40 @@
         (it[4] ? ' · <a href="' + it[4] + '">case study</a>' : "") + "</span></figcaption></figure>";
     });
     window.Desk.open({
-      id: f.id, title: f.name, count: f.items ? f.items.length + " items" : "", body: body, bodyClass: f.wide ? "wide" : f.square ? "square" : "",
-      onOpen: function (win) {
+      id: f.id, title: f.name, count: f.items ? f.items.length + " items" : "", body: body, bodyClass: (f.wide ? "wide" : f.square ? "square" : "") + (f.strip ? " strip" : ""),
+      onOpen: function (win, body) {
+        if (f.strip) sideways(body);
         win.querySelectorAll("figure button").forEach(function (b) {
           b.addEventListener("click", function () { lightbox(f.items[+b.dataset.i]); });
         });
       },
     });
+  }
+
+  // a strip of thumbnails that scrolls sideways: swipe on touch; on a laptop the wheel
+  // or trackpad moves it sideways, and the arrow keys step a card at a time
+  function sideways(body) {
+    body.tabIndex = 0;
+    body.setAttribute("aria-label", "Logos, scroll sideways");
+    const ends = function () {
+      body.classList.toggle("at-start", body.scrollLeft < 4);
+      body.classList.toggle("at-end", body.scrollLeft > body.scrollWidth - body.clientWidth - 4);
+    };
+    body.addEventListener("scroll", ends, { passive: true });
+    body.addEventListener("wheel", function (e) {
+      if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;   // sideways already: native
+      const max = body.scrollWidth - body.clientWidth;
+      if ((e.deltaY < 0 && body.scrollLeft <= 0) || (e.deltaY > 0 && body.scrollLeft >= max)) return;
+      e.preventDefault();
+      body.scrollLeft += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    }, { passive: false });
+    body.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      e.preventDefault();
+      const card = body.querySelector("figure");
+      body.scrollBy({ left: (e.key === "ArrowRight" ? 1 : -1) * (card ? card.offsetWidth + 14 : 200), behavior: "smooth" });
+    });
+    ends();
   }
 
   function lightbox(it) {
