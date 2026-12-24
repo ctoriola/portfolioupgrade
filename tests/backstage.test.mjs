@@ -2,6 +2,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import crypto from "node:crypto";
 import { Readable } from "node:stream";
 import { execFileSync } from "node:child_process";
 
@@ -1206,7 +1207,7 @@ test("page transitions: every public page listens in <head> and holds its first 
   for (const k of ["vt-in", "vt-in-back"]) assert.match(css, new RegExp("@keyframes " + k + " \\{[^}]*\\}[^}]*to \\{ transform: none; \\}"), k);
 });
 
-test("share cards: every page in search points at its own 1200×630 card, and the card exists", () => {
+test("share cards: every page in search points at its own 1200×630 card, stamped with its hash", () => {
   const jpegSize = (buf) => { // width and height from the JPEG's frame header
     for (let i = 2; i < buf.length;) {
       const marker = buf[i + 1], len = buf.readUInt16BE(i + 2);
@@ -1218,8 +1219,10 @@ test("share cards: every page in search points at its own 1200×630 card, and th
   const seen = new Set();
   for (const f of pages) {
     const html = fs.readFileSync(f, "utf8");
-    const m = /<meta property="og:image" content="https:\/\/www\.charlestoriola\.com(\/assets\/img\/cards\/[\w-]+\.jpg)">/.exec(html);
-    assert.ok(m, f + " has a share card");
+    const m = /<meta property="og:image" content="https:\/\/www\.charlestoriola\.com(\/assets\/img\/cards\/[\w-]+\.jpg)\?v=(\w{8})">/.exec(html);
+    assert.ok(m, f + " has a share card, stamped");
+    // the stamp follows the picture, so chat apps fetch a retaken card afresh
+    assert.equal(m[2], crypto.createHash("sha1").update(fs.readFileSync("." + m[1])).digest("hex").slice(0, 8), f + ": stamp matches the card");
     assert.ok(!seen.has(m[1]), f + ": each page has its own card"); seen.add(m[1]);
     assert.deepEqual(jpegSize(fs.readFileSync("." + m[1])), [1200, 630], m[1]);
     assert.match(html, /<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">/, f);

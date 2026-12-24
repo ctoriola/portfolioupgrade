@@ -3,7 +3,7 @@ Edit the CASES table, then run from the repo root: python3 scripts/build_cases.p
 import html, json, os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from seo_meta import BASE, PERSON_ID, jsonld
+from seo_meta import card_url, BASE, PERSON_ID, jsonld
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
 V = "202612261400"
@@ -335,7 +335,8 @@ def page(c):
     scenes_js = '\n<script src="/assets/js/scenes.js?v=%s"></script>' % V if c["hero"].get("scene") else ""
     title = "%s — Charles Toriola" % c["title"]
     url = "%s/work/%s" % (BASE, c["slug"])
-    img = BASE + ("/assets/img/cases/%s" % (c["hero"].get("img") or c["hero"].get("og")) if (c["hero"].get("img") or c["hero"].get("og")) else "/assets/img/cards/work-%s.jpg" % c["slug"])
+    hero_img = c["hero"].get("img") or c["hero"].get("og")
+    img = BASE + "/assets/img/cases/%s" % hero_img if hero_img else card_url("work-" + c["slug"])
     ld = jsonld({"@type": "CreativeWork", "@id": url + "#work", "name": c["title"], "url": url,
                  "description": c["desc"], "image": img, "genre": "Brand identity" if c["kind"] == "brand" else "Software",
                  "creator": {"@type": "Person", "@id": PERSON_ID, "name": "Charles Toriola", "url": BASE + "/"}})
@@ -401,7 +402,7 @@ def page(c):
 </html>
 """ % dict(title=html.escape(title, quote=False).replace("&amp;", "&amp;"), desc=html.escape(c["desc"]), slug=c["slug"],
            ogtitle=html.escape(c["title"] + " · Charles Toriola"),
-           ogimg=BASE + "/assets/img/cards/work-%s.jpg" % c["slug"] if os.path.exists(os.path.join(ROOT, "assets/img/cards/work-%s.jpg" % c["slug"])) else sys.exit("No share card for %s: run node scripts/build_cards.cjs %s" % (c["slug"], c["slug"])), ogalt=html.escape(c["title"], quote=True), base=BASE, ld=ld,
+           ogimg=card_url("work-" + c["slug"]), ogalt=html.escape(c["title"], quote=True), base=BASE, ld=ld,
            v=V, dv=DRAW_V, icon=icon, scale=scale, kicker=c["kicker"], name=c["name"], lede=c["lede"],
            hero=hero_html(c), facts=facts, secs="\n\n".join(secs), gal=gal,
            nslug=nxt["slug"], nname=nxt["name"], scenes_js=scenes_js)
