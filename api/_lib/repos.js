@@ -73,6 +73,7 @@ export function weeks(commits, now) {
   }
   return out;
 }
+export const isMerge = (c) => (Array.isArray(c.parents) && c.parents.length > 1) || /^Merge (pull request|branch|remote-tracking branch|[\w./-]+ into )/.test(String((c.commit && c.commit.message) || ""));
 const commitView = (c) => ({ sha: String(c.sha || "").slice(0, 7), msg: String((c.commit && c.commit.message) || "").split("\n")[0].slice(0, 90), at: (c.commit && (c.commit.committer || c.commit.author) || {}).date || null });
 
 // ---------------------------------------------------------------- one repo, closely
@@ -85,7 +86,8 @@ export async function inspect(r, now, { inBuilds = false } = {}) {
     gh("/repos/" + full + "/languages", { read: r.private }),
   ]);
   const rd = readReadme(readme);
-  const recent = (commits || []).map(commitView).filter((c) => c.at);
+  // merge commits are bookkeeping (and name branches): only real work is counted and shown
+  const recent = (commits || []).filter((c) => !isMerge(c)).map(commitView).filter((c) => c.at);
   const last = recent[0] ? Date.parse(recent[0].at) : Date.parse(r.pushed_at);
   const days = Math.max(0, Math.floor((now - last) / DAY));
   const in30 = recent.filter((c) => now - Date.parse(c.at) < 30 * DAY).length;

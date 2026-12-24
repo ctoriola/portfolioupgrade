@@ -713,6 +713,11 @@ const spotLib = await import("../api/_lib/spotlight.js");
 // the fixture's repos, served as GitHub would for owner "o" (dates like "@-2d" are relative to now)
 const repoFixture = () => JSON.parse(fs.readFileSync("tests/fixtures/repos.json", "utf8").replaceAll("ctoriola/", "o/"),
   (_k, v) => (typeof v === "string" && /^@-\d+[dh]$/.test(v) ? new Date(Date.now() - parseInt(v.slice(2), 10) * (v.endsWith("d") ? 864e5 : 36e5)).toISOString() : v));
+const noSpotlightYet = () => {
+  const f = siteFiles();
+  f["data/spotlight.json"] = "{}\n"; f["index.html"] = replaceBlock(f["index.html"], "spotlight", ""); f["llms.txt"] = f["llms.txt"].replace(/^Now building: .*\n/m, "");
+  return f;
+};
 async function withRepos(fn) {
   await withGitHub(async (repo) => {
     const fx = repoFixture(), site = repo.fetch;
@@ -727,7 +732,7 @@ async function withRepos(fn) {
       return { ok: true, status: 200, json: async () => v, text: async () => String(v) };
     };
     await fn(repo);
-  });
+  }, noSpotlightYet());
 }
 const entry = (extra = {}) => ({ title: "Tidepool", pitch: "Shared savings circles for friends and family.", now: "Wiring up Paystack payments.", progress: 45,
   next: [{ text: "Paystack webhooks" }, { text: "Contribution schedule", done: true }], stack: "TypeScript, Next.js", live: "https://tidepool-demo.vercel.app", ...extra });
@@ -754,6 +759,15 @@ test("launchpad: the scan puts work in progress first, says why, and skips forks
   } finally { config.githubDriver = saved.driver; config.github.repo = saved.repo; }
 });
 
+test("launchpad: merge commits aren't shown or counted", () => {
+  const c = (message, parents = 1) => ({ commit: { message }, parents: Array(parents).fill({}) });
+  assert.equal(R.isMerge(c("Merge pull request #13 from ctoriola/claude/inspiring-x")), true);
+  assert.equal(R.isMerge(c("Merge main into feature/livestream")), true);
+  assert.equal(R.isMerge(c("Tidy up", 2)), true);
+  assert.equal(R.isMerge(c("Logo preloader and loading placeholders")), false);
+  assert.equal(R.isMerge(c("Merge the two upload forms")), false);
+});
+
 test("launchpad: reading a README", () => {
   const r = R.readReadme("# Tidepool\n\n![badge](x.svg)\n\nShared savings circles for friends and family, with receipts.\n\n## Roadmap\n- [x] Circles\n- [ ] Payments\n");
   assert.equal(r.title, "Tidepool"); assert.match(r.pitch, /^Shared savings circles/);
@@ -765,7 +779,7 @@ test("launchpad: reading a README", () => {
 
 test("launchpad: launch writes one commit touching only the Spotlight, llms.txt and its data file", async () => {
   await withRepos(async (repo) => {
-    const before = siteFiles();
+    const before = noSpotlightYet();
     const r = await call("launchpad.launch", { name: "tidepool", entry: entry() }, { cookie: signedIn() });
     assert.equal(r.status, 200, JSON.stringify(r.data));
     assert.equal(repo.patches, 1);
