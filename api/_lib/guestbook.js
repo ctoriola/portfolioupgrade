@@ -7,7 +7,7 @@
 import { HttpError } from "./config.js";
 import { db } from "./db.js";
 import { publish } from "./github.js";
-import { replaceBlock } from "./markers.js";
+import { replaceBlock, hasBlock } from "./markers.js";
 import { readPlace, cleanPath } from "./visits.js";
 import { token } from "./crypto.js";
 
@@ -72,6 +72,28 @@ export function renderGuestbook(list) {
   return '<div class="gb-wall" data-count="' + list.length + '">' + cards + "</div>";
 }
 
+// The home page's "Doodle of the week": the doodle pinned up most recently.
+// It shows for a week after it went up (the page hides it after that, in
+// guestbook.js), and the next one pinned takes its place.
+export const WEEK_MS = 7 * 864e5;
+export function doodleOfTheWeek(list) {
+  let pick = null;
+  for (const g of list) if (!pick || (g.pinned || g.at) > (pick.pinned || pick.at)) pick = g;
+  return pick;
+}
+export function renderDoodleWeek(list) {
+  const g = doodleOfTheWeek(list);
+  if (!g) return "";
+  const card = renderGuestbook([g]).replace(/^<div class="gb-wall" data-count="1">/, "").replace(/<\/div>$/, "");
+  const until = (g.pinned || g.at) + WEEK_MS;
+  return '<section class="doodle-week" data-until="' + until + '" aria-labelledby="dw-h" hidden>' +
+    '<div class="dw-text"><p class="dw-kicker"><span data-px="pen" data-scale="1.4"></span>Doodle of the week</p>' +
+    '<h2 id="dw-h">Drawn by a visitor, pinned up by me.</h2>' +
+    '<p class="dim">Every week the newest doodle on the wall gets this spot. Yours could be next: grab the pen on the dock, draw on any page and press Pin to the doodle wall.</p>' +
+    '<p class="dw-links"><a class="link" href="/art#doodle-wall">See the whole wall</a><a class="link" href="/about#doodle-wall">Draw one</a></p></div>' +
+    card + "</section>";
+}
+
 // ---------------------------------------------------------------- signing
 // beforeSave runs once the drawing has passed every check (the daily limit lives there,
 // so a rejected try doesn't use one up)
@@ -91,7 +113,7 @@ export async function sign(p, ctx, beforeSave = async () => {}) {
 
 // ---------------------------------------------------------------- Backstage
 const pub = (g) => ({ id: g.id, strokes: g.strokes, name: g.name, place: g.place, where: placeLabel(g.place), on: g.on || null, status: g.status, createdAt: g.createdAt, approvedAt: g.approvedAt || null });
-export const entryFor = (g) => ({ id: g.id, name: g.name, place: g.place, at: g.createdAt, strokes: g.strokes, ...(g.on ? { on: g.on } : {}) });
+export const entryFor = (g) => ({ id: g.id, name: g.name, place: g.place, at: g.createdAt, strokes: g.strokes, ...(g.on ? { on: g.on } : {}), ...(g.approvedAt ? { pinned: g.approvedAt } : {}) });
 
 export async function all() {
   const rows = await db().list("guestbook", { limit: 400 });
@@ -103,9 +125,11 @@ async function getOne(id) {
   return { id: String(id), ...g };
 }
 function publishList(change, message) {
-  return publish(["data/guestbook.json", "art.html"], (cur) => {
+  return publish(["data/guestbook.json", "art.html", "index.html"], (cur) => {
     const next = change(JSON.parse(cur["data/guestbook.json"] || "[]")).sort((a, b) => b.at - a.at);
-    return { "data/guestbook.json": JSON.stringify(next) + "\n", "art.html": replaceBlock(cur["art.html"], "guestbook", renderGuestbook(next)) };
+    const out = { "data/guestbook.json": JSON.stringify(next) + "\n", "art.html": replaceBlock(cur["art.html"], "guestbook", renderGuestbook(next)) };
+    if (cur["index.html"] && hasBlock(cur["index.html"], "doodle-week")) out["index.html"] = replaceBlock(cur["index.html"], "doodle-week", renderDoodleWeek(next));
+    return out;
   }, message);
 }
 const who = (g) => (g.name ? g.name : "someone") + (placeLabel(g.place) ? " in " + placeLabel(g.place) : "");
@@ -116,7 +140,7 @@ async function record(summary, out, now) {
 
 export async function approve(id, now) {
   const g = await getOne(id);
-  const out = await publishList((list) => [entryFor(g)].concat(list.filter((x) => x.id !== g.id)), "Backstage: " + who(g) + " drew on the doodle wall");
+  const out = await publishList((list) => [entryFor({ ...g, approvedAt: now })].concat(list.filter((x) => x.id !== g.id)), "Backstage: " + who(g) + " drew on the doodle wall");
   await db().merge("guestbook", g.id, { status: "live", approvedAt: now });
   await record("Pinned up a doodle from " + who(g), out, now);
   return { ...out, entry: pub({ ...g, status: "live", approvedAt: now }) };

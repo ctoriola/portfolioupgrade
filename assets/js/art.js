@@ -129,6 +129,12 @@
     });
   });
 
+  // /art#doodle-wall opens the Doodle wall folder straight away
+  if (location.hash === "#doodle-wall") {
+    const gb = FOLDERS.find(function (f) { return f.guestbook; });
+    if (gb) setTimeout(function () { openWindow(gb); }, 250);
+  }
+
   document.getElementById("organize").addEventListener("click", organize);
   document.addEventListener("DOMContentLoaded", placeScattered);
   if (document.readyState !== "loading") placeScattered();

@@ -1278,11 +1278,19 @@ test("guestbook: putting one up writes it into the art page's Doodle wall folder
     assert.match(about, /<path pathLength="1" style="--d:0\.00s;--t:[\d.]+s" d="M10 10l1 1l1 1l1 -2/);
     assert.match(about, /d="M50 50h0"/, "a single dot is still drawn");
     assert.match(about, /<b>Tolu<\/b> · Abuja <time datetime="\d{4}-\d\d-\d\d">/);
+    // it's the home page's doodle of the week, for a week from when it went up
+    const pinned = wall[0].pinned;
+    assert.ok(pinned > 0, "the wall remembers when it went up");
+    const home = repo.file("index.html");
+    assert.match(home, new RegExp('<!-- data:doodle-week --><section class="doodle-week" data-until="' + (pinned + 7 * 864e5) + '"[^>]*hidden>'));
+    assert.match(home, /Doodle of the week[\s\S]*<figure class="gb-card"><svg[^>]*aria-label="A drawing by Tolu"[\s\S]*<!-- \/data:doodle-week -->/);
+    assert.match(home, /<!-- data:testimonials -->/, "the rest of the home page is untouched");
     const down = await call("guest.hide", { id: g.id }, c);
     assert.ok(down.data.sha);
     assert.equal(JSON.stringify(JSON.parse(repo.file("data/guestbook.json"))), JSON.stringify(before), "taken down: the wall is as it was");
     assert.match(repo.file("art.html"), new RegExp('<!-- data:guestbook --><div class="gb-wall" data-count="' + before.length + '">'));
     assert.equal((await db().get("guestbook", g.id)).status, "hidden");
+    assert.doesNotMatch(repo.file("index.html"), /aria-label="A drawing by Tolu"/, "taken down: off the home page too");
     await call("guest.bin", { id: g.id }, c);
     assert.equal(await db().get("guestbook", g.id), null);
   });
@@ -1388,4 +1396,16 @@ test("404: the empty folder is a game (fill the folder), with no inline styles o
   assert.match(js, /This folder has " \+ files \+ "\."/);
   assert.match(js, /touch-action|setPointerCapture/);
   assert.match(js, /visibilitychange/, "pauses in a hidden tab");
+});
+
+test("doodle of the week: the most recently pinned doodle, hidden by the page after a week", async () => {
+  const { doodleOfTheWeek, renderDoodleWeek, WEEK_MS } = await import("../api/_lib/guestbook.js");
+  const a = { id: "a", name: "Old", at: 100, strokes: [[1, 1, 2, 2]] }, b = { id: "b", name: "Drawn earlier, pinned later", at: 50, pinned: 500, strokes: [[1, 1]] };
+  assert.equal(doodleOfTheWeek([a, b]).id, "b", "goes by when it went up, not when it was drawn");
+  assert.equal(renderDoodleWeek([]), "", "no doodles: nothing on the home page");
+  assert.match(renderDoodleWeek([a]), new RegExp('data-until="' + (100 + WEEK_MS) + '"'));
+  const js = fs.readFileSync("assets/js/guestbook.js", "utf8");
+  assert.match(js, /Date\.now\(\) < Number\(week\.getAttribute\("data-until"\)/);
+  assert.match(fs.readFileSync("index.html", "utf8"), /\/assets\/js\/guestbook\.js\?v=/);
+  assert.match(fs.readFileSync("assets/js/art.js", "utf8"), /location\.hash === "#doodle-wall"/, "See the whole wall opens the folder");
 });
