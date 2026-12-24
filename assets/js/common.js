@@ -839,17 +839,11 @@
     sky(day);
   }
 
-  // drawn in the photo's own pixels (482 × 786), so it stays on his head at any size
+  // drawn in the photo's own pixels (482 × 786), so it stays on his head at any size:
+  // the front of the brim (175, 440 in the hat picture) sits on his hairline
   const HAT = '<svg class="festive-prop festive-hat" viewBox="0 0 482 786" aria-hidden="true" focusable="false">' +
-    '<g transform="translate(8 -20) rotate(-2 230 80)">' +
-    '<path d="M134 96C138 34 196-28 262-36c52-6 92 22 114 76l-6 10c-20-28-44-34-60-20l6 34Z" fill="#d7263d"/>' +
-    '<path d="M262-36c52-6 92 22 114 76l-6 10c-12-38-44-64-90-62 20 18 34 46 36 74l-6 2c-6-40-24-70-48-100Z" fill="#a51b2e"/>' +
-    '<path d="M150 80c10-40 44-82 92-100" fill="none" stroke="#ff5a6e" stroke-width="8" stroke-linecap="round" opacity=".55"/>' +
-    '<path d="M126 112Q222 70 324 62" fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round"/>' +
-    '<path d="M132 124Q224 86 326 78" fill="none" stroke="#dfe5f2" stroke-width="10" stroke-linecap="round" opacity=".8"/>' +
-    '<g fill="#fff"><circle cx="140" cy="100" r="9"/><circle cx="182" cy="84" r="9"/><circle cx="228" cy="72" r="9"/><circle cx="276" cy="64" r="9"/><circle cx="318" cy="58" r="9"/></g>' +
-    '<circle cx="374" cy="50" r="22" fill="#fff"/><circle cx="380" cy="56" r="13" fill="#dfe5f2" opacity=".7"/><circle cx="368" cy="43" r="8" fill="#fff"/>' +
-    '</g></svg>';
+    '<g transform="translate(126 120) rotate(14) scale(.4) translate(-175 -440)">' +
+    '<image href="/assets/img/festive-hat.webp" width="640" height="465"/></g></svg>';
 
   // party glasses: gold rims, dark lenses, "2027" in pixel digits on top
   function glasses() {
