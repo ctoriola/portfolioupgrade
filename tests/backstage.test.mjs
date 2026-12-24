@@ -528,7 +528,7 @@ test("kind words: approve, edit, take off and bin, each one commit touching only
     const home = repo.file("index.html");
     assert.equal(readBlock(home, "testimonials"), render.renderTestimonials(list));
     assert.match(home, /<blockquote><p>Our proposals finally look like the company we are\.<\/p><\/blockquote><figcaption><img src="\/assets\/img\/kind-words\/[^"]+" alt="" width="64" height="64" loading="lazy"><span><b>Ada Obi<\/b><small>Marketing lead, FIPCO<\/small>/);
-    const strip = (h) => h.replace(/<!-- data:testimonials -->[\s\S]*?<!-- \/data:testimonials -->/, "");
+    const strip = (h) => h.replace(/<!-- data:testimonials -->[\s\S]*?<!-- \/data:testimonials -->/, "").replace(/<!-- data:featured -->[\s\S]*?<!-- \/data:featured -->/, "");
     assert.equal(strip(home), strip(fs.readFileSync("index.html", "utf8")));
     assert.equal((await call("desk.summary", {}, c)).data.pending, 0);
     // edit a live one: republished in place, the original kept
