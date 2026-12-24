@@ -1348,19 +1348,39 @@ test("presence: cursors are shared only with people on the same page, labelled b
   assert.equal(await P.cleanup(now + 2 * 3600e3), 2, "only people who moved have a record");
 });
 
-test("presence: one call every 1.5 s each, and it switches itself off past the daily budget", async () => {
+test("presence: one call every 1.5 s each; the budget counts documents read and written, slows everyone at half and switches off when spent", async () => {
   P._reset();
   const now = Date.now(), a = { ...visitor(IPHONE, "41.58.1.2"), now, session: null };
   await P.sync({ p: "/", pts: [0, 10, 0] }, a);
   await P.sync({ p: "/", pts: [5, 15, 0] }, { ...a, now: now + 500 });
   assert.equal((await db().list("presence"))[0].pts[0], 0, "too soon: not saved");
-  // spend the day's budget
   const day = (await import("../api/_lib/visits.js")).dayOf(now);
-  await db().set("limits", "presence-" + day, { count: P.BUDGET });
+  // a crowd: every read document counts, not just every call
+  for (let i = 0; i < 20; i++) await db().set("presence", "p-crowd" + i, { page: "/x", pts: [0, 0, 0], t: now + 1000, who: "someone", me: false });
+  P._reset();
+  for (let i = 0; i < 6; i++) await P.sync({ p: "/", pts: [1, 2, 0] }, { ...visitor(IPHONE, "10.1.0." + i), now: now + 1500 + i * 1100 });
+  const reads = (await db().get("limits", "presence-reads-" + day)).count;
+  assert.ok(reads >= P.LIST_MAX * 2, "reads counted by the document (" + reads + ")");
+  assert.ok((await db().get("limits", "presence-writes-" + day)).count >= 6, "writes counted");
+  // one list read serves an instance for a second
+  P._reset();
+  const before = (await db().get("limits", "presence-reads-" + day)).count;
+  for (let i = 0; i < 25; i++) await P.sync({ p: "/", pts: [] }, { ...visitor(IPHONE, "10.2.0." + i), now: now + 2000 });
+  assert.ok((await db().get("limits", "presence-reads-" + day)).count - before <= P.LIST_MAX + 1, "25 calls in the same second: one read of the list");
+  // past half the reads: slower for everyone
+  P._reset();
+  await db().set("limits", "presence-reads-" + day, { count: P.READ_BUDGET * 0.6 });
+  let r = null;
+  for (let i = 0; i < 30 && !(r && r.slow); i++) r = await P.sync({ p: "/", pts: [] }, { ...visitor(IPHONE, "10.3.0." + i), now: now + 4000 + i * 1100 });
+  assert.equal(r.slow, 2); assert.ok(r.wait === P.FAST * 2 || r.wait === P.SLOW * 2, "twice as long between check-ins");
+  // spent: off
+  P._reset();
+  await db().set("limits", "presence-writes-" + day, { count: P.WRITE_BUDGET });
   let off = null;
-  for (let i = 0; i < 25 && !off; i++) { const r = await P.sync({ p: "/", pts: [] }, { ...visitor(IPHONE, "10.0.0." + i), now: now + 2000 }); if (r.off) off = i; }
-  assert.ok(off !== null && off < 21, "off within one chunk of the budget");
+  for (let i = 0; i < 30 && off === null; i++) { const x = await P.sync({ p: "/", pts: [1, 1, 0] }, { ...visitor(IPHONE, "10.4.0." + i), now: now + 60000 + i * 1100 }); if (x.off) off = i; }
+  assert.ok(off !== null && off < 26, "off within one chunk of the budget");
   assert.equal((await call("presence.sync", { p: "/", pts: [] }, visitor(IPHONE, "10.9.9.9"))).data.off, true, "the API says off too");
+  assert.match(fs.readFileSync("assets/js/common.js", "utf8"), /3000 \* \(r\.slow \|\| 1\)/, "the browser slows down too");
 });
 
 test("night mode: dims after dark in Abuja, before the first paint, and every public page can switch it", () => {
