@@ -1492,5 +1492,6 @@ html.night .btn-touch [data-px] rect[fill="#111"] { fill: #ececec; }
    1 January, a hat or 2027 glasses on Charles's photo
    ========================================================== */
 .festive-sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 80; pointer-events: none; }
-.festive-prop { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; overflow: visible; }
+/* the photo is 482 × 786; the props' canvas is 722 × 946, starting 120 left and 160 above it */
+.festive-prop { position: absolute; left: -24.896%; top: -20.356%; width: 149.793%; height: 120.356%; z-index: 2; pointer-events: none; overflow: visible; }
 html.night .festive-prop { filter: brightness(.85) saturate(.85); }
