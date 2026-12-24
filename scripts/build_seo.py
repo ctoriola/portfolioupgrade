@@ -8,7 +8,7 @@ It is safe to run repeatedly: it replaces what it wrote last time.
 import datetime, html, os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from seo_meta import BASE, PERSON, SERVICE, WEBSITE, PERSON_ID, SERVICE_ID, WEBSITE_ID, ROLES, jsonld
+from seo_meta import card_url, BASE, PERSON, SERVICE, WEBSITE, PERSON_ID, SERVICE_ID, WEBSITE_ID, ROLES, jsonld
 
 # share cards, made by scripts/build_cards.cjs
 CARD = BASE + "/assets/img/cards/%s.jpg"
@@ -64,7 +64,7 @@ def head_block(p):
         '<meta property="og:title" content="%s">' % e(p["title"]),
         '<meta property="og:description" content="%s">' % e(p["desc"]),
         '<meta property="og:url" content="%s">' % url,
-        '<meta property="og:image" content="%s">' % (CARD % p["card"]),
+        '<meta property="og:image" content="%s">' % card_url(p["card"]),
         '<meta property="og:image:width" content="1200">',
         '<meta property="og:image:height" content="630">',
         '<meta property="og:image:alt" content="%s">' % e(p["title"]),

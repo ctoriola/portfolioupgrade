@@ -3,7 +3,17 @@
 Used by scripts/build_cases.py and scripts/build_seo.py. Edit the facts here,
 then run both scripts from the repo root.
 """
-import json
+import hashlib, json, os
+
+
+def card_url(name):
+    """A share card's address, stamped with a hash of the picture. Chat apps keep
+    a picture by its address; a retaken card gets a new one, so they fetch it again."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "img", "cards", name + ".jpg")
+    if not os.path.exists(path):
+        raise SystemExit("No share card %s.jpg: run node scripts/build_cards.cjs" % name)
+    with open(path, "rb") as f:
+        return BASE + "/assets/img/cards/%s.jpg?v=%s" % (name, hashlib.sha1(f.read()).hexdigest()[:8])
 
 BASE = "https://www.charlestoriola.com"
 PERSON_ID = BASE + "/#person"
@@ -69,7 +79,7 @@ SERVICE = {
     "@id": SERVICE_ID,
     "name": "Charles Toriola: development, design and video in Abuja",
     "url": BASE + "/",
-    "image": BASE + "/assets/img/cards/home.jpg",
+    "image": card_url("home"),
     "description": "Full stack development, graphic design and brand identity, videography and event films, and multimedia and livestream production, from one person in Abuja, Nigeria.",
     "email": "mailto:toriola333@gmail.com",
     "telephone": "+2348166295770",
