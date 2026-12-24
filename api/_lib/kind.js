@@ -8,7 +8,7 @@ import { HttpError } from "./config.js";
 import { db } from "./db.js";
 import { publish } from "./github.js";
 import { replaceBlock } from "./markers.js";
-import { renderTestimonials } from "./render.js";
+import { renderTestimonials, renderFeatured, FEATURED_MAX } from "./render.js";
 import { imageInfo } from "./images.js";
 import { sha256, token } from "./crypto.js";
 
@@ -84,7 +84,7 @@ const pubWords = (w) => ({
   id: w.id, source: w.source, status: w.status, createdAt: w.createdAt, approvedAt: w.approvedAt || null, deletedAt: w.deletedAt || null,
   quote: w.quote, name: w.name, role: w.role, company: w.company, showName: w.showName !== false,
   edited: !!w.original && (w.original.quote !== w.quote || w.original.name !== w.name || w.original.role !== w.role || w.original.company !== w.company),
-  original: w.original || null, invitedAs: w.invitedAs || null,
+  original: w.original || null, invitedAs: w.invitedAs || null, featured: !!w.featured && w.status === "live",
   photo: w.photoSrc ? { src: w.photoSrc, width: w.photo && w.photo.width, height: w.photo && w.photo.height } : w.photo ? { data: "data:image/" + w.photo.ext + ";base64," + w.photo.base64, width: w.photo.width, height: w.photo.height } : null,
 });
 
@@ -123,7 +123,7 @@ async function publishList(change, message, extra = []) {
     const next = change(JSON.parse(cur["data/testimonials.json"]));
     return {
       "data/testimonials.json": JSON.stringify(next, null, 2) + "\n",
-      "index.html": replaceBlock(cur["index.html"], "testimonials", renderTestimonials(next)),
+      "index.html": replaceBlock(replaceBlock(cur["index.html"], "testimonials", renderTestimonials(next)), "featured", renderFeatured(next)),
     };
   }, message, { extra });
 }
@@ -159,7 +159,7 @@ export async function edit(id, p, now) {
   await db().merge("submissions", w.id, words);
   if (w.status !== "live") return { unchanged: true, words: pubWords(next) };
   const entry = entryFor(next, w.photoSrc);
-  const out = await publishList((list) => list.some((x) => x.id === w.id) ? list.map((x) => (x.id === w.id ? entry : x)) : [entry].concat(list),
+  const out = await publishList((list) => list.some((x) => x.id === w.id) ? list.map((x) => (x.id === w.id ? { ...entry, ...(x.featured ? { featured: true } : {}) } : x)) : [entry].concat(list),
     "Backstage: edited kind words from " + who(next));
   await record("edit", "Edited kind words from " + who(next), out, now);
   return { ...out, entry, words: pubWords(next) };
@@ -173,10 +173,26 @@ export async function hide(id, now, { bin = false } = {}) {
     out = await publishList((list) => list.filter((x) => x.id !== w.id), "Backstage: took kind words from " + who(w) + " off the site");
     await record("hide", "Took kind words from " + who(w) + " off the site", out, now);
   }
-  const fields = { status: w.status === "pending" && !bin ? "hidden" : w.status === "live" ? "hidden" : w.status };
+  const fields = { status: w.status === "pending" && !bin ? "hidden" : w.status === "live" ? "hidden" : w.status, featured: false };
   if (bin) fields.deletedAt = now;
   await db().merge("submissions", w.id, fields);
   return { ...out, words: pubWords({ ...w, ...fields }) };
+}
+
+// Featured: floats behind Charles in the hero (4 at most)
+export async function feature(id, on, now) {
+  const w = await getWords(id);
+  if (w.status !== "live") throw new HttpError(400, "Make it live first, then feature it.");
+  let full = false;
+  const out = await publishList((list) => {
+    const count = list.filter((x) => x.featured && x.id !== w.id).length;
+    if (on && count >= FEATURED_MAX) { full = true; return list; }
+    return list.map((x) => (x.id === w.id ? (on ? { ...x, featured: true } : (({ featured, ...rest }) => rest)(x)) : x));
+  }, on ? "Backstage: featured kind words from " + who(w) + " on the home page" : "Backstage: kind words from " + who(w) + " are no longer featured");
+  if (full) throw new HttpError(400, "Four is the most that fit around you. Unfeature one first.");
+  await db().merge("submissions", w.id, { featured: !!on });
+  await record("feature", (on ? "Featured" : "Unfeatured") + " kind words from " + who(w), out, now);
+  return { ...out, words: pubWords({ ...w, featured: !!on }) };
 }
 
 export async function restore(id) {

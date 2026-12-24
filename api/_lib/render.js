@@ -53,18 +53,32 @@ export function renderClients(list) {
     '" width="' + Number(c.width) + '" height="' + Number(c.height) + '" loading="lazy"></li>').join("\n") + "\n      ";
 }
 
-// Approved testimonials. A deliberately simple slot until the creative version is designed.
-// The simple display slot on the home page (to be swapped for the creative
-// version later). list: [{ id, quote, name, role, company, photo }], newest first.
+// Approved testimonials: every one, in the "What clients say" section.
+// list: [{ id, quote, name, role, company, photo, featured }], newest first.
 export function renderTestimonials(list) {
   if (!list.length) return "";
   return '\n    <section class="kind-words" aria-label="What clients say">\n' + list.map((t) => {
     const who = [t.role, t.company].filter(Boolean).join(", ");
     const photo = t.photo ? '<img src="' + esc(t.photo.src) + '" alt="" width="' + (+t.photo.width) + '" height="' + (+t.photo.height) + '" loading="lazy">' : "";
     const quote = esc(t.quote).split(/\n\s*\n/).map((p) => "<p>" + p.replace(/\n/g, "<br>") + "</p>").join("");
-    return '      <figure class="kind-word"><blockquote>' + quote + "</blockquote><figcaption>" + photo +
+    return '      <figure class="kind-word" id="kw-' + esc(t.id) + '"><blockquote>' + quote + "</blockquote><figcaption>" + photo +
       "<span><b>" + esc(t.name || (who ? "A client" : "A happy client")) + "</b>" + (who ? "<small>" + esc(who) + "</small>" : "") + "</span></figcaption></figure>";
   }).join("\n") + "\n    </section>\n    ";
+}
+
+// The featured few (4 at most) float behind Charles in the hero: cursors carry
+// them out of his phone (assets/js/home.js). Each links to its full version
+// below; screen readers get them there, so these are hidden from them.
+export const FEATURED_MAX = 4;
+export function renderFeatured(list) {
+  const picked = list.filter((t) => t.featured).slice(0, FEATURED_MAX);
+  if (!picked.length) return "";
+  return '\n      <div class="hero-words" aria-hidden="true">\n' + picked.map((t, i) => {
+    const who = [t.role, t.company].filter(Boolean).join(", ");
+    const photo = t.photo ? '<img src="' + esc(t.photo.src) + '" alt="" width="40" height="40">' : "";
+    return '        <a class="hw" href="#kw-' + esc(t.id) + '" tabindex="-1" data-slot="' + i + '"><span class="hw-in"><span class="hw-q">' + esc(t.quote.replace(/\s+/g, " ")) + '</span>' +
+      '<span class="hw-by">' + photo + "<span><b>" + esc(t.name || (who ? "A client" : "A happy client")) + "</b>" + (who ? "<small>" + esc(who) + "</small>" : "") + "</span></span></span></a>";
+  }).join("\n") + "\n      </div>\n      ";
 }
 
 // ---------------------------------------------------------------- the Spotlight (home page)

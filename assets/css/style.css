@@ -234,6 +234,44 @@ body.drawing .ink-bar { transform: translate(-50%, 0); opacity: 1; }
 body.intro-done .hero-figure .screen-glint { animation: glint 4s 0.2s ease-in-out infinite; }
 @keyframes glint { 0%,100% { opacity: 0; } 8% { opacity: .9; } 20% { opacity: 0; } }
 
+/* Featured kind words: floating behind Charles. Cursors carry them out of his
+   phone (home.js); without JavaScript, or with reduced motion, they're simply there. */
+.hero-figure img { position: relative; z-index: 1; pointer-events: none; }
+.hero-words { position: absolute; inset: 0; z-index: 0; }
+.hw {
+  position: absolute; width: clamp(176px, 14vw, 220px);
+  rotate: var(--r, 0deg); color: inherit; text-decoration: none;
+}
+.hw-in {
+  display: flex; flex-direction: column; gap: 12px; padding: 16px 16px 14px;
+  border-radius: 14px; background: #fff;
+  box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 18px 36px -22px rgba(20,30,80,.35);
+  transition: box-shadow .25s, transform .25s var(--ease);
+}
+.hw.landed .hw-in { animation: hw-float 7s var(--fd, 0s) ease-in-out infinite alternate; }
+.hw:hover .hw-in { box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 24px 40px -20px rgba(47,91,255,.45); }
+@keyframes hw-float { 0% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(3px, -7px, 0); } 100% { transform: translate3d(-2px, 4px, 0); } }
+.hw-q {
+  font-family: var(--f-serif); font-size: 14.5px; line-height: 1.38; color: var(--ink);
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+}
+.hw-q::before { content: "\201C"; } .hw-q::after { content: "\201D"; }
+.hw-by { display: flex; align-items: center; gap: 9px; font-size: 12px; line-height: 1.25; }
+.hw-by img { flex: none; width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
+.hw-by b { display: block; font-weight: 500; color: var(--ink); }
+.hw-by small { display: block; font-size: 11.5px; color: var(--muted); }
+/* where each one floats, in % of the figure (1: by his head, 2: low left, 3: high left, 4: right) */
+.hw[data-slot="0"] { left: 65%; top: 9%; --r: 3deg; --fd: -1s; }
+.hw[data-slot="1"] { left: -36%; top: 52%; --r: -2.5deg; --fd: -3.5s; }
+.hw[data-slot="2"] { left: -16%; top: 1%; --r: -4deg; --fd: -5s; }
+.hw[data-slot="3"] { left: 89%; top: 44%; --r: 2deg; --fd: -2s; }
+/* until its cursor arrives (and a safety net in case the script never runs) */
+.js .hw:not(.landed):not(.flying) { visibility: hidden; animation: hw-safety 0s 9s forwards; }
+@keyframes hw-safety { to { visibility: visible; } }
+/* the cursors that carry them (and pull things into place as you scroll) */
+.pull-cursor { position: fixed; left: 0; top: 0; z-index: 70; pointer-events: none; will-change: transform; filter: drop-shadow(0 2px 2px rgba(0,0,0,.18)); }
+.pull-cursor svg { display: block; }
+
 /* reveal choreography */
 /* Hidden only while the intro actually runs: with no JavaScript, the hero shows as normal. */
 .reveal { transition: opacity .8s var(--ease), transform .8s var(--ease); }
@@ -460,7 +498,7 @@ html.js .spot:not(.on) .spot-pen > span { opacity: 0; transform: translateX(-14p
 .work-end a.mail { font-size: 15.5px; display: inline-flex; gap: 10px; align-items: center; }
 
 /* client logo row: one line everywhere; scrolls with soft edges when it doesn't fit */
-/* Kind words: the simple display slot (to be swapped for the creative version later) */
+/* Kind words: every testimonial (the featured ones also float in the hero) */
 .kind-words { max-width: 1080px; margin: 120px auto 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 340px)); justify-content: center; gap: 18px; }
 .kind-word { margin: 0; padding: 24px 24px 20px; border-radius: 16px; background: #fff; box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 14px 30px -22px rgba(0,0,0,.25); display: flex; flex-direction: column; gap: 18px; }
 .kind-word blockquote { margin: 0; font-family: var(--f-serif); font-size: 19px; line-height: 1.4; color: var(--ink); letter-spacing: -.005em; }
@@ -472,6 +510,9 @@ html.js .spot:not(.on) .spot-pen > span { opacity: 0; transform: translateX(-14p
 .kind-word figcaption b { display: block; font-weight: 500; color: var(--ink); }
 .kind-word figcaption small { display: block; font-size: 13px; color: var(--muted); }
 .kind-words + .clients { margin-top: 80px; }
+.kind-word { scroll-margin: 90px 0; }
+.kind-word.is-picked { animation: kw-picked 1.6s .5s var(--ease); }
+@keyframes kw-picked { 0%, 100% { box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 14px 30px -22px rgba(0,0,0,.25); } 30% { box-shadow: 0 0 0 3px var(--blue), 0 18px 36px -20px rgba(47,91,255,.5); } }
 .clients { max-width: 1080px; margin: 120px auto 0; text-align: center; }
 .clients-kicker { margin: 0 0 26px; font-size: 13px; color: var(--muted); }
 .clients-row {
@@ -1034,6 +1075,15 @@ html.js .spot:not(.on) .spot-pen > span { opacity: 0; transform: translateX(-14p
   .pick-hand { right: -14px; top: 0; }
   .pick-pen { left: -58px; }
   .hero-figure { position: relative; align-self: center; width: min(150px, 37vw); margin: 30px 0 0 8%; z-index: 1; }
+  .hw { width: min(132px, 34vw); }
+  .hw-in { padding: 10px 10px 9px; gap: 7px; border-radius: 10px; }
+  .hw-q { font-size: 11px; -webkit-line-clamp: 4; }
+  .hw-by { gap: 6px; font-size: 10px; }
+  .hw-by img { width: 18px; height: 18px; }
+  .hw-by small { font-size: 9.5px; }
+  .hw[data-slot="0"] { left: 72%; top: 6%; }
+  .hw[data-slot="1"] { left: -92%; top: 38%; }
+  .hw[data-slot="2"], .hw[data-slot="3"] { display: none; }
   .intro-skip { top: 22px; right: 22px; }
 
   .work { padding: 90px 16px 170px; }
@@ -1132,6 +1182,7 @@ html.js .spot:not(.on) .spot-pen > span { opacity: 0; transform: translateX(-14p
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .hw.landed .hw-in { animation: none; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
