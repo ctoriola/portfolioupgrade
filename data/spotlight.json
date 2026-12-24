@@ -1,1 +1,64 @@
-{}
+{
+  "repo": "handg",
+  "title": "Hare & Grouse",
+  "pitch": "Website for Hare & Grouse, an art gallery in Abuja, Nigeria (@hareandgrouse). Its tagline: \"Creating pantomaths through arts.\" It has four main sections: Art, Vintage, Watches…",
+  "now": "",
+  "progress": 50,
+  "next": [],
+  "stack": [
+    "HTML",
+    "JavaScript",
+    "CSS",
+    "Python"
+  ],
+  "live": "https://hareandgrouse.com/",
+  "showCode": false,
+  "showCommits": true,
+  "started": "2026-11-23",
+  "code": null,
+  "private": false,
+  "commits": [
+    {
+      "sha": "e8cb3f4",
+      "msg": "Merge pull request #13 from ctoriola/claude/inspiring-euler-g5qpj3",
+      "at": "2026-12-23T15:02:15Z"
+    },
+    {
+      "sha": "482d8fe",
+      "msg": "Logo preloader and loading placeholders",
+      "at": "2026-12-23T14:48:02Z"
+    },
+    {
+      "sha": "5fa3673",
+      "msg": "Make the site work on older phone browsers",
+      "at": "2026-12-22T11:20:58Z"
+    },
+    {
+      "sha": "968c90a",
+      "msg": "Merge pull request #12 from ctoriola/feature/livestream",
+      "at": "2026-12-22T01:53:24Z"
+    },
+    {
+      "sha": "34c10bc",
+      "msg": "Merge main into feature/livestream",
+      "at": "2026-12-22T01:52:01Z"
+    }
+  ],
+  "weeks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    4,
+    0,
+    7,
+    31,
+    10
+  ],
+  "total": 52,
+  "pushedAt": "2026-12-23T15:02:15Z",
+  "since": "2026-12-24"
+}
