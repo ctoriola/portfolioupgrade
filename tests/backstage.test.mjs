@@ -1175,6 +1175,13 @@ test("hardening: security headers on every page, and the home page's one inline 
   for (const f of ["tests/", "scripts/", "README.md", ".env.example", "firestore.rules"]) assert.ok(ignore.includes(f), f);
 });
 
+test("every browser script parses (one syntax error blanks a whole page, as it did Backstage)", () => {
+  for (const f of fs.readdirSync("assets/js").filter((f) => f.endsWith(".js"))) {
+    try { execFileSync(process.execPath, ["--check", "assets/js/" + f], { stdio: "pipe" }); }
+    catch (e) { assert.fail(f + ": " + String(e.stderr).split("\n").slice(0, 5).join("\n")); }
+  }
+});
+
 test("phones: touch scrolls natively, the home loop sleeps, and nothing blurs the page while scrolling", () => {
   const home = fs.readFileSync("assets/js/home.js", "utf8");
   assert.ok(!/addEventListener\("touch(start|move|end)"/.test(home), "home.js must not drive touch scrolling");
