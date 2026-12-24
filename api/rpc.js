@@ -15,6 +15,7 @@ import * as kind from "./_lib/actions/kind.js";
 import * as launchpad from "./_lib/actions/launchpad.js";
 import * as mail from "./_lib/actions/mail.js";
 import * as visits from "./_lib/actions/visits.js";
+import * as guestbook from "./_lib/actions/guestbook.js";
 
 // public: anyone may call; admin: needs a valid session
 const ACTIONS = {
@@ -48,6 +49,11 @@ const ACTIONS = {
   "kind.restore": { run: kind.restore, access: "admin" },
   "kind.feature": { run: kind.feature, access: "admin" },
   "kind.bin": { run: kind.bin, access: "admin" },
+  "guest.sign": { run: guestbook.sign, access: "public", maxBody: 40 * 1024 },
+  "guest.list": { run: guestbook.list, access: "admin" },
+  "guest.approve": { run: guestbook.approve, access: "admin" },
+  "guest.hide": { run: guestbook.hide, access: "admin" },
+  "guest.bin": { run: guestbook.bin, access: "admin" },
   "launchpad.get": { run: launchpad.get, access: "admin" },
   "launchpad.scan": { run: launchpad.scan, access: "admin" },
   "launchpad.repo": { run: launchpad.repo, access: "admin" },

@@ -1115,7 +1115,8 @@
   const vzWhen = (t) => (dayShort.format(new Date(t)) === dayShort.format(new Date()) ? "" : dayShort.format(new Date(t)) + ", ") + hhmm.format(new Date(t));
 
   const GOAL_SAY = { message: ["Sent a message", "sent a message"], email: ["Clicked your email", "clicked your email"],
-    project: ["Opened a live project", "opened a live project"], code: ["Opened the code", "opened the code"], social: ["Opened a social profile", "opened a social profile"] };
+    project: ["Opened a live project", "opened a live project"], code: ["Opened the code", "opened the code"], social: ["Opened a social profile", "opened a social profile"],
+    guestbook: ["Signed the guestbook", "signed the guestbook"] };
   function openVisitors() {
     const w = appWindow("visitors", "Visitors", "eye", '<div class="bs-soon"><p class="bs-loading">Looking around…</p></div>');
     if (w._built) return w;
@@ -1304,6 +1305,89 @@
     return w;
   }
 
+  // ---------- the Guestbook: pen drawings from the About page ----------
+  function doodle(strokes) {
+    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 100 66"); svg.setAttribute("shape-rendering", "crispEdges"); svg.setAttribute("aria-hidden", "true");
+    strokes.forEach(function (s) {
+      let d = "M" + s[0] + " " + s[1];
+      if (s.length === 2) d += "h0";
+      for (let i = 2; i < s.length; i += 2) d += "l" + (s[i] - s[i - 2]) + " " + (s[i + 1] - s[i - 1]);
+      const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); svg.appendChild(p);
+    });
+    return svg;
+  }
+  async function openGuestbook() {
+    const w = appWindow("guestbook", "Guestbook", "pen", '<div class="bs-soon"><p class="bs-loading">Opening the guestbook…</p></div>');
+    if (w._built) return w;
+    w._built = true;
+    const target = w.querySelector(".window-body");
+    const TABS = [["pending", "Waiting"], ["live", "On the site"], ["hidden", "Hidden"]];
+    let list = [], tab = "pending", busy = false;
+    async function load() { list = (await B.rpc("guest.list")).guests; }
+    try { await load(); } catch (e) { target.innerHTML = '<div class="bs-soon"><p>' + esc(e.message) + "</p></div>"; w._built = false; return w; }
+    if (!list.some(function (g) { return g.status === "pending"; }) && list.some(function (g) { return g.status === "live"; })) tab = "live";
+    target.innerHTML = '<div class="bs-gb"><div class="bs-kind-top"><div class="bs-tabs" role="tablist" aria-label="Guestbook"></div></div>' + STEPS +
+      '<div class="bs-gb-grid"></div><p class="bs-fine">Signed on the About page. Nothing shows on the site until you put it up; the newest 18 are on the wall.</p></div>';
+    const q = function (sel) { return target.querySelector(sel); };
+    async function act(action, g, okText) {
+      if (busy) return; busy = true; draw();
+      const out = await goLive(target, {
+        send: function () { return B.rpc(action, { id: g.id }); },
+        url: "/data/guestbook.json", see: "/about#guestbook",
+        check: function (j) { const there = j.some(function (x) { return x.id === g.id; }); return action === "guest.approve" ? there : !there; },
+      });
+      busy = false;
+      if (out) {
+        try { await load(); } catch (e) {}
+        refreshSummary();
+        if (out.unchanged === true && !out.sha) { q(".bs-steps").hidden = true; toast(okText); }
+        else if (out.live) toast(okText);
+      }
+      draw();
+    }
+    async function quiet(action, g, okText) {
+      if (busy) return; busy = true;
+      try { await B.rpc(action, { id: g.id }); await load(); refreshSummary(); toast(okText); } catch (e) { fail(e); }
+      busy = false; draw();
+    }
+    function draw() {
+      const tabs = q(".bs-tabs"); tabs.innerHTML = "";
+      TABS.forEach(function (t) {
+        const n = list.filter(function (g) { return g.status === t[0]; }).length;
+        const b = el("button", "bs-tab" + (t[0] === "pending" && n ? " has-new" : "")); b.type = "button";
+        b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(tab === t[0]));
+        b.appendChild(document.createTextNode(t[1] + " ")); b.appendChild(el("span", "", String(n)));
+        b.addEventListener("click", function () { tab = t[0]; draw(); });
+        tabs.appendChild(b);
+      });
+      const grid = q(".bs-gb-grid"); grid.innerHTML = "";
+      const rows = list.filter(function (g) { return g.status === tab; });
+      if (!rows.length) grid.appendChild(el("p", "bs-fine bs-gb-empty", tab === "pending" ? "Nothing waiting. New signatures show up here." : tab === "live" ? "Nothing on the wall yet." : "Nothing hidden."));
+      rows.forEach(function (g) {
+        const card = el("article", "bs-gb-card");
+        card.appendChild(doodle(g.strokes));
+        const meta = el("p", "bs-gb-meta");
+        meta.appendChild(el("b", "", g.name || "No name"));
+        meta.appendChild(document.createTextNode((g.where ? " · " + g.where : "") + " · " + vzWhen(g.createdAt)));
+        card.appendChild(meta);
+        const acts = el("div", "bs-gb-acts");
+        const btn = function (label, cls, fn) { const b = el("button", cls, label); b.type = "button"; b.disabled = busy; b.addEventListener("click", fn); acts.appendChild(b); };
+        if (g.status !== "live") btn("Put it up", "bs-btn", function () { act("guest.approve", g, "It's on the wall."); });
+        if (g.status === "live") btn("Take it down", "bs-btn bs-btn-quiet", function () { act("guest.hide", g, "Taken down. It's under Hidden."); });
+        if (g.status === "pending") btn("Hide", "bs-btn bs-btn-quiet", function () { quiet("guest.hide", g, "Hidden."); });
+        btn("Bin", "bs-btn bs-btn-quiet", function () {
+          if (!window.confirm("Bin this drawing for good?" + (g.status === "live" ? " It comes off the site too." : ""))) return;
+          if (g.status === "live") act("guest.bin", g, "Gone."); else quiet("guest.bin", g, "Gone.");
+        });
+        card.appendChild(acts);
+        grid.appendChild(card);
+      });
+    }
+    draw();
+    return w;
+  }
+
   // ---------- the padlock: recent sign-ins, sign out other devices ----------
   async function openSecurity() {
     const w = appWindow("security", "Security", "lock", '<div class="bs-soon"><p class="bs-loading">Checking…</p></div>');
@@ -1433,6 +1517,7 @@
     { id: "mail", label: "Mailbox", key: "m", px: "mail", scale: 3, open: openMail, badge: "unread" },
     { id: "launchpad", label: "Launchpad", key: "p", px: "rocket", scale: 2.6, open: openLaunchpad },
     { id: "visitors", label: "Visitors", key: "v", px: "eye", scale: 3, open: openVisitors, badge: "live" },
+    { id: "guestbook", label: "Guestbook", key: "g", px: "pen", scale: 3, open: openGuestbook, badge: "guests" },
     { id: "note", label: "New note", key: "n", px: "note", scale: 3.6, open: function () { newNote(); } },
     { id: "bin", label: "Bin", key: "b", px: "trash", scale: 4.4, open: openBin, badge: "bin" },
   ];

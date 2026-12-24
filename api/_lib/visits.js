@@ -162,7 +162,7 @@ export async function beat(p, ctx) {
 }
 
 // Goals: the things a visit is for. Recorded once per kind and target in a visit.
-export const GOALS = ["message", "email", "project", "code", "social"];
+export const GOALS = ["message", "email", "project", "code", "social", "guestbook"];
 const MAX_GOALS = 30;
 export async function goal(p, ctx) {
   const h = ctx.headers || {}, ua = String(h["user-agent"] || "").slice(0, 400);

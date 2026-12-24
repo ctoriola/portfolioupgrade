@@ -108,6 +108,26 @@
       <p>I'll reply by email, usually within a day or two.</p>
     </div>
 
+    <h2 id="guestbook">Guestbook</h2>
+    <p>Leave a doodle, a signature or a hello, in pen. I read every one and put them up here.</p>
+    <section class="guestbook" aria-label="Guestbook">
+      <div class="gb-sign">
+        <button class="btn-touch gb-open" type="button" hidden><span data-px="pen" data-scale="1.2" data-ink="#fff"></span>sign the guestbook</button>
+        <form class="gb-pad" hidden aria-label="Sign the guestbook">
+          <div class="gb-paper"><canvas width="100" height="66" aria-label="Drawing pad: draw with your mouse, finger or pen"></canvas><p class="gb-hint" aria-hidden="true">draw here</p></div>
+          <div class="gb-tools"><button type="button" class="gb-undo">undo</button><button type="button" class="gb-clear">clear</button><span class="gb-ink" aria-live="polite"></span></div>
+          <div class="cf-row">
+            <label class="cf-field"><span>Your name <em>optional</em></span><input name="name" maxlength="30" autocomplete="given-name"></label>
+            <label class="gb-place"><input type="checkbox" name="showPlace" checked><span>Show the city I'm signing from</span></label>
+          </div>
+          <div class="cf-hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+          <div class="cf-send"><button class="btn-touch" type="submit"><span data-px="pen" data-scale="1.2" data-ink="#fff"></span>sign it</button><button class="gb-cancel" type="button">cancel</button><p class="cf-msg" role="status" aria-live="polite"></p></div>
+        </form>
+        <p class="gb-thanks" hidden tabindex="-1">Signed, thank you! It goes up once I've seen it.</p>
+      </div>
+      <!-- data:guestbook --><div class="gb-wall" data-count="0"></div><!-- /data:guestbook -->
+    </section>
+
     <p class="sign">Charles Toriola<small>Abuja, 2026</small></p>
   </article>
 </main>
@@ -116,5 +136,6 @@
 <script src="/assets/js/draw.js?v=202611061439"></script>
 <script src="/assets/js/stickers.js?v=202611061439"></script>
 <script src="/assets/js/contact.js?v=202612242000"></script>
-<script src="/assets/js/about.js?v=202612250300"></script></body>
+<script src="/assets/js/about.js?v=202612250300"></script>
+<script src="/assets/js/guestbook.js?v=202612260900"></script></body>
 </html>

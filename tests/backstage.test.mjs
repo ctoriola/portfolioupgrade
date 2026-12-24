@@ -288,7 +288,7 @@ function fakeGitHub(files) {
   repo.otherCommit = (path, content) => { const t = id("t"); trees[t] = { ...trees[commits[repo.head].tree], [path]: content }; const c = id("c"); commits[c] = { tree: t, parents: [repo.head], message: "other" }; repo.head = c; };
   return repo;
 }
-const siteFiles = () => Object.fromEntries(["data/status.json", "data/clients.json", "data/testimonials.json", "data/spotlight.json", "about.html", "index.html", "llms.txt"].map((f) => [f, fs.readFileSync(f, "utf8")]));
+const siteFiles = () => Object.fromEntries(["data/status.json", "data/clients.json", "data/testimonials.json", "data/spotlight.json", "data/guestbook.json", "about.html", "index.html", "llms.txt"].map((f) => [f, fs.readFileSync(f, "utf8")]));
 async function withGitHub(fn, files = siteFiles()) {
   const repo = fakeGitHub(files);
   const realFetch = globalThis.fetch;
@@ -1208,4 +1208,63 @@ test("share cards: every page in search points at its own 1200×630 card, and th
     assert.deepEqual(jpegSize(fs.readFileSync("." + m[1])), [1200, 630], m[1]);
     assert.match(html, /<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">/, f);
   }
+});
+
+// ---------------------------------------------------------------- guestbook
+const G = await import("../api/_lib/guestbook.js");
+const squiggle = (n = 20, y = 30) => [Array.from({ length: n }, (_, i) => [10 + i, y + (i % 3)]).flat()];
+
+test("guestbook: drawings are numbers on the grid; bad ones, bots and rushers are turned away", async () => {
+  const a = visitor(IPHONE, "41.58.1.2", { "x-vercel-ip-country": "NG", "x-vercel-ip-city": "Lagos" });
+  const sign = (p, who = a) => call("guest.sign", { elapsed: 5000, ...p }, who);
+  assert.equal((await sign({ strokes: [] })).status, 400);
+  assert.equal((await sign({ strokes: [[1, 2, 3]] })).status, 400, "odd number of values");
+  assert.equal((await sign({ strokes: [[500, 2, 3, 4]] })).status, 400, "off the grid");
+  assert.equal((await sign({ strokes: [["<svg>", 2, 3, 4]] })).status, 400, "not a number");
+  assert.equal((await sign({ strokes: [[1, 1, 2, 2]] })).status, 400, "too little to be a drawing");
+  assert.equal((await sign({ strokes: squiggle(), elapsed: 300 })).status, 400, "too quick");
+  assert.equal((await sign({ strokes: squiggle(), website: "spam.com" })).data.ok, true);
+  assert.equal((await db().list("guestbook")).length, 0, "the hidden field: nothing kept");
+  const ok = await sign({ strokes: squiggle(), name: "  Ada <b>Lovelace</b>  " });
+  assert.equal(ok.status, 200, JSON.stringify(ok.data));
+  const [g] = await db().list("guestbook");
+  assert.equal(g.status, "pending"); assert.equal(g.name, "Ada bLovelace/b");
+  assert.deepEqual(g.place, { city: "Lagos", country: "NG" });
+  assert.ok(!JSON.stringify(g).includes("41.58.1.2"), "no IP address kept");
+  await sign({ strokes: squiggle(), showPlace: false }, visitor(IPHONE, "41.58.1.3"));
+  assert.equal((await db().list("guestbook")).find((x) => !x.name).place, null, "they can leave the city off");
+  // three a day each
+  await sign({ strokes: squiggle() }); await sign({ strokes: squiggle() });
+  assert.equal((await sign({ strokes: squiggle() })).status, 429);
+  assert.equal((await call("desk.summary", {}, { cookie: signedIn() })).data.guests, 4);
+});
+
+test("guestbook: putting one up writes the wall into about.html; taking it down and binning", async () => {
+  await withGitHub(async (repo) => {
+    await call("guest.sign", { elapsed: 5000, strokes: squiggle(20, 10).concat([[50, 50]]), name: "Tolu" }, visitor(IPHONE, "41.58.1.2", { "x-vercel-ip-city": "Abuja", "x-vercel-ip-country": "NG" }));
+    const c = { cookie: signedIn() };
+    const [g] = (await call("guest.list", {}, c)).data.guests;
+    assert.equal(g.where, "Abuja");
+    const up = await call("guest.approve", { id: g.id }, c);
+    assert.equal(up.status, 200, JSON.stringify(up.data)); assert.ok(up.data.sha);
+    const wall = JSON.parse(repo.file("data/guestbook.json"));
+    assert.deepEqual(wall.map((x) => [x.id, x.name]), [[g.id, "Tolu"]]);
+    const about = repo.file("about.html");
+    assert.match(about, /<!-- data:guestbook --><div class="gb-wall" data-count="1"><figure class="gb-card"><svg viewBox="0 0 100 66"/);
+    assert.match(about, /<path pathLength="1" style="--d:0\.00s;--t:[\d.]+s" d="M10 10l1 1l1 1l1 -2/);
+    assert.match(about, /d="M50 50h0"/, "a single dot is still drawn");
+    assert.match(about, /<b>Tolu<\/b> · Abuja <time datetime="\d{4}-\d\d-\d\d">/);
+    const down = await call("guest.hide", { id: g.id }, c);
+    assert.ok(down.data.sha);
+    assert.match(repo.file("about.html"), /<!-- data:guestbook --><div class="gb-wall" data-count="0"><\/div><!-- \/data:guestbook -->/);
+    assert.equal((await db().get("guestbook", g.id)).status, "hidden");
+    await call("guest.bin", { id: g.id }, c);
+    assert.equal(await db().get("guestbook", g.id), null);
+  });
+});
+
+test("guestbook: Backstage actions need a session; the wall is empty on the live page until one goes up", async () => {
+  for (const a of ["guest.list", "guest.approve", "guest.hide", "guest.bin"]) assert.equal((await call(a, { id: "x" })).status, 401, a);
+  const about = fs.readFileSync("about.html", "utf8");
+  assert.equal(about.match(/<!-- data:guestbook -->([\s\S]*?)<!-- \/data:guestbook -->/)[1], G.renderGuestbook(JSON.parse(fs.readFileSync("data/guestbook.json", "utf8"))));
 });
