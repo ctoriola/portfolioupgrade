@@ -18,7 +18,7 @@ const OUT = path.join(__dirname, "..", "assets", "img", "cards");
 const only = process.argv[2] || "";
 
 const PAGES = [
-  { name: "home", path: "/", kick: "charles toriola", title: "Charles Toriola", home: true,
+  { name: "home", path: "/", kick: "Hi, I am", title: "Charles Toriola", home: true,
     lede: "Design engineer and creative lead in Abuja. <b>Brands, websites and films</b> you can step into." },
   { name: "studio", path: "/studio", kick: "studio", title: "Brands, posters, films and live",
     lede: "Brand overhauls, posters, event films and livestream production, by Charles Toriola in Abuja.", shot: "studio" },
