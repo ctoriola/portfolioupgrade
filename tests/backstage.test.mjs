@@ -1266,17 +1266,20 @@ test("guestbook: putting one up writes it into the art page's Doodle wall folder
     assert.equal(g.where, "Abuja");
     const up = await call("guest.approve", { id: g.id }, c);
     assert.equal(up.status, 200, JSON.stringify(up.data)); assert.ok(up.data.sha);
+    // the wall may already hold drawings Charles has put up: the new one goes first, the rest stay
+    const before = JSON.parse(fs.readFileSync("data/guestbook.json", "utf8"));
     const wall = JSON.parse(repo.file("data/guestbook.json"));
-    assert.deepEqual(wall.map((x) => [x.id, x.name]), [[g.id, "Tolu"]]);
+    assert.deepEqual(wall.map((x) => [x.id, x.name]), [[g.id, "Tolu"]].concat(before.map((x) => [x.id, x.name])));
     const about = repo.file("art.html");
     assert.ok(!repo.file("about.html").includes("gb-card"), "About keeps only the pad");
-    assert.match(about, /<!-- data:guestbook --><div class="gb-wall" data-count="1"><figure class="gb-card"><svg viewBox="0 0 100 66"/);
+    assert.match(about, new RegExp('<!-- data:guestbook --><div class="gb-wall" data-count="' + (before.length + 1) + '"><figure class="gb-card"><svg viewBox="0 0 100 66"'));
     assert.match(about, /<path pathLength="1" style="--d:0\.00s;--t:[\d.]+s" d="M10 10l1 1l1 1l1 -2/);
     assert.match(about, /d="M50 50h0"/, "a single dot is still drawn");
     assert.match(about, /<b>Tolu<\/b> · Abuja <time datetime="\d{4}-\d\d-\d\d">/);
     const down = await call("guest.hide", { id: g.id }, c);
     assert.ok(down.data.sha);
-    assert.match(repo.file("art.html"), /<!-- data:guestbook --><div class="gb-wall" data-count="0"><\/div><!-- \/data:guestbook -->/);
+    assert.equal(JSON.stringify(JSON.parse(repo.file("data/guestbook.json"))), JSON.stringify(before), "taken down: the wall is as it was");
+    assert.match(repo.file("art.html"), new RegExp('<!-- data:guestbook --><div class="gb-wall" data-count="' + before.length + '">'));
     assert.equal((await db().get("guestbook", g.id)).status, "hidden");
     await call("guest.bin", { id: g.id }, c);
     assert.equal(await db().get("guestbook", g.id), null);
