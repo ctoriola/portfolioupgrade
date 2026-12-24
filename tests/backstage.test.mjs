@@ -1206,7 +1206,10 @@ test("page transitions: every public page listens in <head> and holds its first 
   const css = fs.readFileSync("assets/css/style.css", "utf8");
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*@view-transition \{ navigation: auto; \}/, "off with reduced motion");
   // the cursor rail rests off screen, so its keyframes must say where they end
-  for (const k of ["vt-in", "vt-in-back"]) assert.match(css, new RegExp("@keyframes " + k + " \\{[^}]*\\}[^}]*to \\{ transform: none; \\}"), k);
+  for (const k of ["vt-in", "vt-in-back"]) assert.match(css, new RegExp("@keyframes " + k + " \\{(?:[^{}]*\\{[^}]*\\})*?\\s*to \\{ transform: none; \\}"), k);
+  // old page, new page and cursor rail keep in step: the same stops in each
+  const stops = (k) => (css.match(new RegExp("@keyframes " + k + " \\{([\\s\\S]*?)\\n\\}"))[1].match(/(\d+%|to)(?= \{)/g) || []).map((x) => (x === "to" ? "100%" : x)).join();
+  for (const k of ["vt-out", "vt-in-back", "vt-out-back"]) assert.equal(stops(k), stops("vt-in"), k + " has the same stops as vt-in");
 });
 
 test("share cards: every page in search points at its own 1200×630 card, stamped with its hash", () => {

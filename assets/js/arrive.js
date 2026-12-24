@@ -57,7 +57,7 @@
     layer.className = "vt-cursors" + (back ? " is-back" : ""); layer.setAttribute("aria-hidden", "true");
     const rail = document.createElement("div");
     rail.className = "vt-rail";
-    const n = window.innerWidth < 760 ? 3 : 5;
+    const n = window.innerWidth < 760 ? 4 : 7;
     for (let i = 0; i < n; i++) {
       const c = document.createElement("span");
       c.className = "vt-c";

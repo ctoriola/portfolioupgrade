@@ -1299,23 +1299,46 @@ html.js .spot:not(.on) .spot-pen > span { opacity: 0; transform: translateX(-14p
 .dock { view-transition-name: dock; }
 .dock-fade { view-transition-name: dock-fade; }
 ::view-transition { background: var(--vt-bg); }
-::view-transition-old(root) { animation: vt-out .72s cubic-bezier(.65, 0, .25, 1) both; box-shadow: 0 30px 60px -30px rgba(0,0,0,.35); }
-::view-transition-new(root) { animation: vt-in .72s cubic-bezier(.65, 0, .25, 1) both; box-shadow: 0 30px 60px -30px rgba(0,0,0,.35); }
+::view-transition-old(root) { animation: vt-out 1.15s linear both; box-shadow: 0 40px 80px -30px rgba(0,0,0,.45); }
+::view-transition-new(root) { animation: vt-in 1.15s linear both; box-shadow: 0 40px 80px -30px rgba(0,0,0,.45); }
 .vt-back::view-transition-old(root) { animation-name: vt-out-back; }
 .vt-back::view-transition-new(root) { animation-name: vt-in-back; }
 ::view-transition-group(vt-cursors), ::view-transition-old(vt-cursors), ::view-transition-new(vt-cursors) { animation: none; }
-/* two keyframes each, so both pages move in step (easing applies per segment) */
-@keyframes vt-out { from { transform: none; } to { transform: translateX(-100%) scale(.93) rotate(-1.2deg); } }
-@keyframes vt-in { from { transform: translateX(100%) scale(.93) rotate(1.2deg); } to { transform: none; } }
-@keyframes vt-out-back { from { transform: none; } to { transform: translateX(100%) scale(.93) rotate(1.2deg); } }
-@keyframes vt-in-back { from { transform: translateX(-100%) scale(.93) rotate(-1.2deg); } to { transform: none; } }
+/* The drag, in three beats: the cursors grab the edge and tug (the page leans
+   in, the old one braces), the big haul across, then a small overshoot that
+   settles. Every keyframes block uses the same stops and the same easing per
+   stop, so the old page, the new page and the cursor rail move in step. */
+@keyframes vt-out {
+  0% { transform: none; filter: none; animation-timing-function: cubic-bezier(.3, 0, .4, 1); }
+  20% { transform: translateX(-3%) scale(.97) rotate(-.4deg); filter: none; animation-timing-function: cubic-bezier(.75, 0, .2, 1); }
+  88% { transform: translateX(-101.5%) scale(.84) rotate(-3deg); filter: brightness(.72); animation-timing-function: cubic-bezier(.3, 0, .3, 1); }
+  100% { transform: translateX(-100%) scale(.84) rotate(-3deg); filter: brightness(.72); }
+}
+@keyframes vt-in {
+  0% { transform: translateX(100%) scale(.84) rotate(3deg); animation-timing-function: cubic-bezier(.3, 0, .4, 1); }
+  20% { transform: translateX(94%) scale(.85) rotate(4.5deg); animation-timing-function: cubic-bezier(.75, 0, .2, 1); }
+  88% { transform: translateX(-1.5%) scale(1.005) rotate(-.6deg); animation-timing-function: cubic-bezier(.3, 0, .3, 1); }
+  to { transform: none; }
+}
+@keyframes vt-out-back {
+  0% { transform: none; filter: none; animation-timing-function: cubic-bezier(.3, 0, .4, 1); }
+  20% { transform: translateX(3%) scale(.97) rotate(.4deg); filter: none; animation-timing-function: cubic-bezier(.75, 0, .2, 1); }
+  88% { transform: translateX(101.5%) scale(.84) rotate(3deg); filter: brightness(.72); animation-timing-function: cubic-bezier(.3, 0, .3, 1); }
+  100% { transform: translateX(100%) scale(.84) rotate(3deg); filter: brightness(.72); }
+}
+@keyframes vt-in-back {
+  0% { transform: translateX(-100%) scale(.84) rotate(-3deg); animation-timing-function: cubic-bezier(.3, 0, .4, 1); }
+  20% { transform: translateX(-94%) scale(.85) rotate(-4.5deg); animation-timing-function: cubic-bezier(.75, 0, .2, 1); }
+  88% { transform: translateX(1.5%) scale(1.005) rotate(.6deg); animation-timing-function: cubic-bezier(.3, 0, .3, 1); }
+  to { transform: none; }
+}
 .vt-cursors { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; view-transition-name: vt-cursors; }
-.vt-rail { position: absolute; inset: 0; transform: translateX(100%) scale(.93) rotate(1.2deg); }
-.is-back .vt-rail { transform: translateX(-100%) scale(.93) rotate(-1.2deg); }
-.vt-rail.go { animation: vt-in .72s cubic-bezier(.65, 0, .25, 1) both; }
+.vt-rail { position: absolute; inset: 0; transform: translateX(100%) scale(.84) rotate(3deg); }
+.is-back .vt-rail { transform: translateX(-100%) scale(.84) rotate(-3deg); }
+.vt-rail.go { animation: vt-in 1.15s linear both; }
 .is-back .vt-rail.go { animation-name: vt-in-back; }
 .vt-c { position: absolute; left: 4px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.2)); transition: transform .5s var(--d, 0ms) cubic-bezier(.5, 0, .75, 0), opacity .4s calc(var(--d, 0ms) + .1s); }
-.vt-c svg { display: block; transform: scale(.88); transition: transform .12s var(--d, 0ms); }
+.vt-c svg { display: block; transform: scale(.8); transition: transform .12s var(--d, 0ms); }
 .is-back .vt-c { left: auto; right: -20px; }
 /* landed: each lets go, then drifts off */
 .let-go .vt-c svg { transform: scale(1); }
