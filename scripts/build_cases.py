@@ -6,8 +6,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seo_meta import card_url, BASE, PERSON_ID, jsonld
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
-V = "202612262000"
-DRAW_V = "202612261700"
+V = "202612262100"
+DRAW_V = "202612262100"
 EXT = '<span data-px="ext" data-scale="1.2" data-ink="#2f5bff"></span>'
 
 index = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()

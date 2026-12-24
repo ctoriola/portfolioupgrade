@@ -93,6 +93,34 @@
       "....#wwwwwwww#..",
       "....##########..",
     ],
+    moon: [
+      "....####....",
+      "..##..#.....",
+      ".#...#......",
+      ".#..#.......",
+      "#...#.......",
+      "#...#.......",
+      "#...#.......",
+      "#....#......",
+      ".#....##..#.",
+      ".#......##..",
+      "..##......#.",
+      "....######..",
+    ],
+    sun: [
+      ".....##.....",
+      ".#........#.",
+      "..#.####.#..",
+      "...#....#...",
+      "..#......#..",
+      "##.#....#.##",
+      "##.#....#.##",
+      "..#......#..",
+      "...#....#...",
+      "..#.####.#..",
+      ".#........#.",
+      ".....##.....",
+    ],
     pen: [
       "............##..",
       "...........#ww#.",
@@ -486,6 +514,7 @@
       '<div class="dock-right">' +
         '<button class="dock-tool" type="button" data-cursor="pen" aria-pressed="false" aria-label="Pen: draw on the page"><span class="tip">draw</span><span data-px="pen" data-scale="1.6" data-ink="#2f5bff"></span></button>' +
         '<button class="dock-tool" type="button" data-cursor="eraser" aria-pressed="false" aria-label="Eraser: erase drawings"><span class="tip">erase</span><span data-px="eraser" data-scale="1.6" data-ink="#2f5bff"></span></button>' +
+        '<button class="dock-tool dock-night" type="button" aria-pressed="false" aria-label="Lights"><span class="tip">lights</span><span class="dn-moon" data-px="moon" data-scale="2"></span><span class="dn-sun" data-px="sun" data-scale="2"></span></button>' +
         '<a class="dock-mail" href="mailto:toriola333@gmail.com" aria-label="Email Charles">' +
           '<span class="tip">toriola333@gmail.com</span>' +
           '<span data-px="windowOut" data-scale="2"></span>' +
@@ -734,6 +763,61 @@
   }
 
   // ---------- Abuja clock ----------
+  // ---------- night mode (the flag itself is set early, in arrive.js) ----------
+  // The dock's moon / sun switches it; the choice holds until the next sunset or
+  // sunrise in Abuja, then the clock takes over again. If the page stays open
+  // past 7pm or 6am, it follows.
+  function setupNight() {
+    if (document.body.classList.contains("backstage-page")) return;   // Backstage keeps its own look
+    const html = document.documentElement, btn = document.querySelector(".dock-night");
+    const N = window.CTNight || { from: 19, to: 6 };
+    const hourNow = function () { return Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Africa/Lagos" }).format(new Date())); };
+    const autoNow = function () { const h = hourNow(); return h >= N.from || h < N.to; };
+    // ms until the next 7pm or 6am in Abuja (Abuja is UTC+1 all year)
+    function nextSwitch() {
+      const now = new Date(), abuja = new Date(now.getTime() + 3600e3);
+      const h = abuja.getUTCHours(), target = new Date(abuja);
+      target.setUTCMinutes(0, 0, 0);
+      if (h < N.to) target.setUTCHours(N.to);
+      else if (h < N.from) target.setUTCHours(N.from);
+      else { target.setUTCDate(target.getUTCDate() + 1); target.setUTCHours(N.to); }
+      return target.getTime() - 3600e3;
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    function apply(on, animate) {
+      // a soft cross-fade where the browser can (View Transitions), else a straight switch
+      const flip = function () { html.classList.toggle("night", on); };
+      if (animate && document.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        html.classList.add("night-flip");
+        const vt = document.startViewTransition(flip);
+        vt.finished.finally(function () { html.classList.remove("night-flip"); });
+      } else flip();
+      if (meta) meta.setAttribute("content", on ? "#131418" : "#f4f4f4");
+      if (btn) {
+        btn.setAttribute("aria-pressed", String(on));
+        btn.setAttribute("aria-label", on ? "Lights on" : "Lights off");
+        btn.querySelector(".tip").textContent = on ? "lights on" : "lights off";
+      }
+      document.dispatchEvent(new CustomEvent("ct:night", { detail: on }));
+    }
+    const choice = function () {
+      let pick = null;
+      try { pick = JSON.parse(localStorage.getItem("ct-night") || "null"); } catch (e) {}
+      return pick && pick.until > Date.now() ? pick.on : autoNow();
+    };
+    apply(choice(), false);   // (arrive.js has usually set it already, before the first paint)
+    if (btn) btn.addEventListener("click", function () {
+      const on = !html.classList.contains("night");
+      try { localStorage.setItem("ct-night", JSON.stringify({ on: on, until: nextSwitch() })); } catch (e) {}
+      apply(on, true);
+    });
+    // follow the clock while the page is open (unless a choice still holds)
+    setInterval(function () {
+      const want = choice();
+      if (want !== html.classList.contains("night")) apply(want, true);
+    }, 60e3);
+  }
+
   function setupClock() {
     const els = document.querySelectorAll("[data-abuja-time]");
     if (!els.length) return;
@@ -962,6 +1046,7 @@
     setupScrollPull();
     setupCursors();
     setupClock();
+    setupNight();
     setupVisits();
     setupPresence();
   });

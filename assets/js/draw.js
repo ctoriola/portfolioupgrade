@@ -17,7 +17,7 @@
   const ERASE_R = 16;        // eraser radius in CSS px
   const STEP = 2;            // densify strokes to a point every 2px
   const MAX_POINTS = 40000;  // per layer, keeps storage well under quota
-  const COLOR = "#2f5bff";
+  const ink = function () { return document.documentElement.classList.contains("night") ? "#8aa2ff" : "#2f5bff"; };
   const PAGE = location.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/";
   const BORN = Date.now();
 
@@ -87,7 +87,7 @@
   }
   function drawStroke(L, st, from) {
     const c = L.ctx;
-    c.fillStyle = COLOR;
+    c.fillStyle = ink();
     if (st.length === 1) { dot(c, gx(L, st[0][0]), gy(L, st[0][1])); return; }
     for (let i = Math.max(1, from || 1); i < st.length; i++) {
       line(c, gx(L, st[i - 1][0]), gy(L, st[i - 1][1]), gx(L, st[i][0]), gy(L, st[i][1]));
@@ -132,6 +132,7 @@
   // ---------- setup ----------
   const pageLayer = makeLayer({});
   const layers = [pageLayer];
+  document.addEventListener("ct:night", function () { layers.forEach(function (L) { if (L.ctx) redraw(L); }); });
   const input = document.createElement("canvas");   // transparent, takes pointer input
   input.className = "ink ink-input";
   input.width = 1; input.height = 1;
@@ -337,7 +338,7 @@
   }
   function paintGrid(c, strokes) {
     const g = c.getContext("2d");
-    g.clearRect(0, 0, GW, GH); g.fillStyle = COLOR;
+    g.clearRect(0, 0, GW, GH); g.fillStyle = ink();
     const d = function (x, y) { g.fillRect(x - 1, y - 1, 2, 2); };
     strokes.forEach(function (s) {
       d(s[0], s[1]);

@@ -1354,3 +1354,25 @@ test("presence: one call every 1.5 s each, and it switches itself off past the d
   assert.ok(off !== null && off < 21, "off within one chunk of the budget");
   assert.equal((await call("presence.sync", { p: "/", pts: [] }, visitor(IPHONE, "10.9.9.9"))).data.off, true, "the API says off too");
 });
+
+test("night mode: dims after dark in Abuja, before the first paint, and every public page can switch it", () => {
+  const arrive = fs.readFileSync("assets/js/arrive.js", "utf8");
+  const common = fs.readFileSync("assets/js/common.js", "utf8");
+  const css = fs.readFileSync("assets/css/style.css", "utf8");
+  assert.match(arrive, /timeZone: "Africa\/Lagos"/, "Abuja time");
+  assert.match(arrive, /NIGHT_FROM = 19, NIGHT_TO = 6/);
+  assert.match(arrive, /html\.classList\.toggle\("night", on\)/, "set early, in the head script");
+  assert.match(common, /class="dock-tool dock-night"/, "the moon / sun on the dock");
+  assert.match(common, /localStorage\.setItem\("ct-night"/, "a visitor's choice is kept");
+  assert.match(common, /until: nextSwitch\(\)/, "…until the next sunset or sunrise");
+  assert.match(css, /html\.night \{[^}]*--bg: #131418/);
+  assert.match(css, /html\.night \.hero-figure img \{ filter: saturate\(\.68\) brightness\(\.78\) contrast\(1\.12\); \}/, "the hero blue is calmer at night");
+  // every page a visitor can reach loads the early script, so none flashes light
+  for (const f of execFileSync("git", ["ls-files", "*.html"]).toString().trim().split("\n")) {
+    if (/^(backstage|scripts\/)/.test(f)) continue;
+    assert.match(fs.readFileSync(f, "utf8"), /\/assets\/js\/arrive\.js\?v=/, f + " loads arrive.js in the head");
+  }
+  // no surface is hard-coded white outside the little illustrated scenes
+  const rules = css.split("\n").filter((l) => /^\.(project|kind-word|window|spot|case-stats|swatch|cf-|gb-tools|contact-sent)\b/.test(l));
+  for (const l of rules) assert.doesNotMatch(l, /background: #fff\b/, l.slice(0, 60));
+});
