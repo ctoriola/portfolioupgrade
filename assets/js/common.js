@@ -407,6 +407,20 @@
       ".....aaaa.....",
       "......aa......",
     ],
+    board: [
+      "################",
+      "#cccccccccccccc#",
+      "#c##c..ccccccc.#",
+      "#c#bb#ccrrc.c..#",
+      "#c#bb#ccrrcccc.#",
+      "#c####ccc#cc.cc#",
+      "#cccccccc#cccc.#",
+      "#cyyyy.ccccwwwc#",
+      "#cyyyyccc.cwwwc#",
+      "#cyyyyc.cccwwwc#",
+      "#cccccccccccccc#",
+      "################",
+    ],
     note: [
       "##############",
       "#yyyyyyyyyyyy#",
@@ -452,7 +466,7 @@
   // mirrored copy for "back" links
   ICONS.arrowLeft = ICONS.arrowRight.map(function (r) { return r.split("").reverse().join(""); });
 
-  const PALETTE = { "#": "currentColor", o: "#fff", w: "#fff", b: "#2f5bff", r: "#ff5f57", a: "#febc2e", g: "#28c840", y: "#ffd84d", k: "#111" };
+  const PALETTE = { "#": "currentColor", o: "#fff", w: "#fff", b: "#2f5bff", r: "#ff5f57", a: "#febc2e", g: "#28c840", y: "#ffd84d", k: "#111", c: "#b8834f" };
 
   function pixelSVG(rows, scale, opts) {
     opts = opts || {};

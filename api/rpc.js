@@ -16,6 +16,7 @@ import * as launchpad from "./_lib/actions/launchpad.js";
 import * as mail from "./_lib/actions/mail.js";
 import * as visits from "./_lib/actions/visits.js";
 import * as guestbook from "./_lib/actions/guestbook.js";
+import * as vision from "./_lib/actions/vision.js";
 import * as presence from "./_lib/presence.js";
 
 // public: anyone may call; admin: needs a valid session
@@ -55,6 +56,11 @@ const ACTIONS = {
   "guest.approve": { run: guestbook.approve, access: "admin" },
   "guest.hide": { run: guestbook.hide, access: "admin" },
   "guest.bin": { run: guestbook.bin, access: "admin" },
+  "vision.get": { run: vision.get, access: "admin" },
+  "vision.save": { run: vision.save, access: "admin", maxBody: 900 * 1024 },
+  "vision.photo": { run: vision.photo, access: "admin", maxBody: 450 * 1024 },
+  "vision.photoGet": { run: vision.photoGet, access: "admin" },
+  "vision.seal": { run: vision.seal, access: "admin", maxBody: 16 * 1024 },
   "launchpad.get": { run: launchpad.get, access: "admin" },
   "launchpad.scan": { run: launchpad.scan, access: "admin" },
   "launchpad.repo": { run: launchpad.repo, access: "admin" },
