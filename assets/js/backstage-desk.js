@@ -1411,6 +1411,17 @@
     return w;
   }
 
+  // ---------- the Vision board (assets/js/vision.js) ----------
+  function openVision() {
+    const w = window.VisionBoard.open({ B: B, D: D, el: el, toast: toast, fail: fail, appWindow: appWindow, typing: typing });
+    if (!w._flushHooked) {
+      w._flushHooked = true;
+      const prev = w._onClose;
+      w._onClose = function (x) { if (w._flush) w._flush(); if (prev) prev(x); };
+    }
+    return w;
+  }
+
   // ---------- the padlock: recent sign-ins, sign out other devices ----------
   async function openSecurity() {
     const w = appWindow("security", "Security", "lock", '<div class="bs-soon"><p class="bs-loading">Checking…</p></div>');
@@ -1446,7 +1457,7 @@
 
   function openHelp() {
     const keys = [["N", "New sticky note"], ["S", "Status"], ["L", "Logo wall"], ["K", "Kind words"], ["M", "Mailbox"],
-      ["P", "Launchpad"], ["V", "Visitors"], ["B", "Bin"], ["O", "Tidy the icons"], ["Esc", "Close the top window"], ["?", "This list"]];
+      ["P", "Launchpad"], ["V", "Visitors"], ["D", "Doodle wall"], ["G", "Vision board"], ["B", "Bin"], ["O", "Tidy the icons"], ["Esc", "Close the top window"], ["?", "This list"]];
     appWindow("help", "Keyboard shortcuts", "folderOpen", '<dl class="bs-keys">' +
       keys.map(function (k) { return "<dt><kbd>" + k[0] + "</kbd></dt><dd>" + k[1] + "</dd>"; }).join("") +
       "</dl><p class=\"bs-fine\">Drag a note by its top edge, and drop it on the bin to throw it away.</p>");
@@ -1541,6 +1552,7 @@
     { id: "launchpad", label: "Launchpad", key: "p", px: "rocket", scale: 2.6, open: openLaunchpad },
     { id: "visitors", label: "Visitors", key: "v", px: "eye", scale: 3, open: openVisitors, badge: "live" },
     { id: "guestbook", label: "Doodle wall", key: "d", px: "pen", scale: 3, open: openGuestbook, badge: "guests" },
+    { id: "vision", label: "Vision board", key: "g", px: "board", scale: 3.2, open: openVision },
     { id: "note", label: "New note", key: "n", px: "note", scale: 3.6, open: function () { newNote(); } },
     { id: "bin", label: "Bin", key: "b", px: "trash", scale: 4.4, open: openBin, badge: "bin" },
   ];

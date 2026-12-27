@@ -1520,3 +1520,126 @@ test("holidays: snow and a hat on 25 December, fireworks and 2027 glasses on 1 J
   assert.match(js, /setupNight\(\);\n\s*setupFestive\(\);/);
   assert.match(fs.readFileSync("assets/css/style.css", "utf8"), /\.festive-sky \{[^}]*pointer-events: none;/, "never in the way of a click");
 });
+
+// ---------------------------------------------------------------- the vision board
+const VB = await import("../api/_lib/vision.js");
+const vsave = (board) => call("vision.save", board, { cookie: signedIn() });
+// the board reads the Logo wall, kind words and doodles from the repo: here, the files on disk
+const localRepo = async (fn) => { const was = config.githubDriver; config.githubDriver = "local"; try { await fn(); } finally { config.githubDriver = was; } };
+
+test("vision board: Backstage only, and what's saved is cleaned", async () => {
+  for (const a of ["vision.get", "vision.save", "vision.photo", "vision.photoGet", "vision.seal"]) assert.equal((await call(a, {})).status, 401, a + " needs sign-in");
+  const r = await vsave({
+    word: { text: "  Bolder.  ", x: 9999, y: -5, r: 40 },
+    items: [
+      { id: "g1", kind: "goal", title: "Run a workshop", x: 100, y: 200, r: 3 },
+      { id: "c1", kind: "clip", text: "Make the work <b>you</b> want", x: 10, y: 10 },
+      { id: "x1", kind: "rocket", x: 1, y: 1 },                       // unknown: dropped
+      { id: "bad id!", kind: "clip", text: "nope" },                   // bad id: dropped
+      { id: "g2", kind: "goal", title: "", x: 1, y: 1 },               // no title: dropped
+    ],
+    strings: [{ a: "g1", b: "c1" }, { a: "c1", b: "g1" }, { a: "g1", b: "gone" }, [1, 2]],
+    ink: [{ c: "r", w: 5, p: "10,10,20,25,30,40" }, { c: "zz", w: 99, p: "1,2,3" }, { p: "5000,-4" }],
+  });
+  assert.equal(r.status, 200);
+  const b = r.data;
+  assert.deepEqual(b.word, { text: "Bolder.", x: VB.W, y: 0, r: 12 }, "clamped to the board");
+  assert.deepEqual(b.items.map((x) => x.id), ["g1", "c1"]);
+  assert.equal(b.items[1].text, "Make the work <b>you</b> want", "kept as text; the board draws it with textContent");
+  assert.deepEqual(b.strings, [{ a: "g1", b: "c1" }], "one string, both ends on the board, no doubles");
+  assert.deepEqual(b.ink, [{ c: "r", w: 5, p: "10,10,20,25,30,40" }, { c: "b", w: 4, p: String(VB.W) + ",0" }], "odd or broken strokes dropped, points kept on the board");
+  const stored = await db().get("vision", "board");
+  assert.ok(!stored.ink.some((s) => Array.isArray(s.p)), "no arrays inside arrays (Firestore can't store them)");
+  assert.ok(stored.strings.every((s) => !Array.isArray(s)));
+  const tooMuch = await vsave({ items: Array.from({ length: VB.MAX_ITEMS + 1 }, (_, i) => ({ id: "c" + i, kind: "clip", text: "x" })) });
+  assert.equal(tooMuch.status, 400);
+});
+
+test("vision board: goals keep score by themselves; dream clients are signed from the Logo wall", () => localRepo(async () => {
+  const t0 = Date.now();
+  await db().set("messages", "old", { createdAt: t0 - 5000, name: "before" });
+  const r = await vsave({ items: [
+    { id: "m", kind: "goal", title: "Two messages", track: "messages", target: 2, x: 10, y: 10 },
+    { id: "l", kind: "goal", title: "New logos", track: "logos", target: 3, x: 10, y: 10 },
+    { id: "k", kind: "goal", title: "Kind words", track: "kind", target: 1, x: 10, y: 10 },
+    { id: "h", kind: "goal", title: "By hand", done: 123, x: 10, y: 10 },
+    { id: "d1", kind: "dream", name: "PrimeTEK", x: 10, y: 10 },
+    { id: "d2", kind: "dream", name: "a Nigerian airline", x: 10, y: 10 },
+  ] });
+  const by = (b) => Object.fromEntries(b.items.map((x) => [x.id, x]));
+  let g = by(r.data);
+  assert.equal(g.m.have, 0, "messages count from when it was pinned");
+  assert.equal(g.l.have, 0, "logos already on the wall don't count");
+  assert.equal(g.l.base, JSON.parse(fs.readFileSync("data/clients.json", "utf8")).length);
+  assert.ok(g.k.have >= 1 && g.k.done, "a total that's already there is done at once");
+  assert.equal(g.h.done, 123, "ticked by hand");
+  assert.ok(g.d1.signed, "PrimeTEK SSC is on the Logo wall");
+  assert.equal(g.d1.logo.src, "/assets/img/clients/primetek-ssc.webp");
+  assert.equal(g.d2.signed, null);
+  // two messages arrive
+  await db().set("messages", "a", { createdAt: Date.now() + 1, name: "a" });
+  await db().set("messages", "s", { createdAt: Date.now() + 1, name: "spam", spam: true });
+  await db().set("messages", "b", { createdAt: Date.now() + 2, name: "b" });
+  g = by((await call("vision.get", {}, { cookie: signedIn() })).data);
+  assert.equal(g.m.have, 2); assert.ok(g.m.done, "reached: done, and saved");
+  assert.ok((await db().get("vision", "board")).items.find((x) => x.id === "m").done);
+  // Backstage can't fake the server's numbers
+  const forged = await vsave({ items: [g.m, { ...g.l, base: -50, since: 1, done: 5 }, { ...g.d2, signed: 9, logo: { src: "x" } }] });
+  g = by(forged.data);
+  assert.equal(g.l.base, JSON.parse(fs.readFileSync("data/clients.json", "utf8")).length); assert.equal(g.l.done, null);
+  assert.equal(g.d2.signed, null);
+  // a new target starts over
+  g = by((await vsave({ items: [{ ...by((await call("vision.get", {}, { cookie: signedIn() })).data).m, target: 50 }] })).data);
+  assert.equal(g.m.done, null); assert.equal(g.m.have, 2);
+}));
+
+test("vision board: visitors this month and project briefs count from the saved day totals", async () => {
+  const now = Date.UTC(2027, 2, 20, 12);                 // 20 March 2027
+  await db().set("visitdays", "2027-02-28", { day: "2027-02-28", visitors: 999, goals: { brief: 9 } });
+  await db().set("visitdays", "2027-03-01", { day: "2027-03-01", visitors: 40, goals: { brief: 1 } });
+  await db().set("visitdays", "2027-03-19", { day: "2027-03-19", visitors: 60, goals: { brief: 2 } });
+  await VB.save({ items: [
+    { id: "v", kind: "goal", title: "Visitors", track: "visitors", target: 100, x: 1, y: 1 },
+    { id: "b", kind: "goal", title: "Briefs", track: "briefs", target: 5, x: 1, y: 1 },
+  ] }, Date.UTC(2027, 2, 1, 6));
+  const b = await VB.get(now);
+  const v = b.items.find((x) => x.id === "v"), br = b.items.find((x) => x.id === "b");
+  assert.equal(v.have, 100, "March only"); assert.ok(v.done);
+  assert.equal(br.have, 3, "briefs from the day it was pinned (that morning's count, live, was its start)");
+});
+
+test("vision board: the time capsule stays sealed until its day, even to Backstage", async () => {
+  const now = Date.UTC(2026, 11, 28, 12);
+  assert.equal((await call("vision.seal", { text: "  " }, { cookie: signedIn() })).status, 400, "something to seal");
+  await assert.rejects(VB.seal({ text: "hi", openOn: "2026-12-28" }, now), /tomorrow/);
+  await assert.rejects(VB.seal({ text: "hi", openOn: "2040-01-01" }, now), /Ten years/);
+  const s = await VB.seal({ text: "Dear me: did you do it?" }, now);
+  assert.deepEqual(s.capsule, { sealed: true, sealedAt: now, openOn: "2026-12-31", days: 3 }, "this year's last day by default, in Abuja");
+  const before = await VB.get(Date.UTC(2026, 11, 30, 22, 59));   // 23:59 on the 30th in Abuja
+  assert.ok(!JSON.stringify(before).includes("did you do it"), "the text never leaves the server early");
+  assert.equal(before.capsuleNote.sealed, true);
+  await assert.rejects(VB.seal({ text: "another" }, now), /already a sealed letter/);
+  const after = await VB.get(Date.UTC(2026, 11, 30, 23, 0));     // midnight in Abuja
+  assert.deepEqual([after.capsuleNote.open, after.capsuleNote.text], [true, "Dear me: did you do it?"]);
+  const next = await VB.seal({ text: "next year", openOn: "2027-12-31" }, Date.UTC(2027, 0, 2));
+  assert.equal(next.capsule.openOn, "2027-12-31", "once it's open, a new one can be sealed");
+});
+
+test("vision board: photos are private documents, forgotten a day after they come down", async () => {
+  const data = "data:image/webp;base64," + "A".repeat(400);
+  assert.equal((await call("vision.photo", { data: "data:text/html;base64,AAAA" }, { cookie: signedIn() })).status, 400);
+  assert.equal((await call("vision.photo", { data: "data:image/webp;base64," + "A".repeat(VB.MAX_PHOTO) }, { cookie: signedIn() })).status, 400, "too big");
+  const id = (await call("vision.photo", { data }, { cookie: signedIn() })).data.id;
+  assert.equal((await call("vision.photoGet", { id }, { cookie: signedIn() })).data.data, data);
+  const t = Date.now();
+  await VB.save({ items: [{ id: "p", kind: "photo", photo: id, x: 1, y: 1 }] }, t);
+  await VB.save({ items: [] }, t + 1000);
+  assert.ok((await db().get("visionPhotos", id)).orphanAt, "marked, so Undo can still bring it back");
+  await VB.save({ items: [{ id: "p", kind: "photo", photo: id, x: 1, y: 1 }] }, t + 2000);
+  assert.equal((await db().get("visionPhotos", id)).orphanAt, null, "pinned again: kept");
+  await VB.save({ items: [] }, t + 3000);
+  await VB.save({ items: [{ id: "q", kind: "clip", text: "x", x: 1, y: 1 }] }, t + 4000);
+  await VB.save({ items: [{ id: "p", kind: "photo", photo: "zz", x: 1, y: 1 }] }, t + 5000);
+  await VB.save({ items: [] }, t + 3000 + 864e5 + 1);
+  assert.equal(await db().get("visionPhotos", id), null, "gone a day later");
+});
