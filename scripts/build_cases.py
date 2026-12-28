@@ -350,6 +350,7 @@ def page(c):
 <meta name="theme-color" content="#f1f1f1">
 <link rel="canonical" href="%(base)s/work/%(slug)s">
 <link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
 <meta property="og:type" content="article">
 <meta property="og:title" content="%(ogtitle)s">
 <meta property="og:description" content="%(desc)s">
