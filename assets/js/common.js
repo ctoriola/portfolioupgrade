@@ -714,6 +714,71 @@
     ".case-sec > h2", ".case-gallery figure", ".case-next",
     "[data-pull]",
   ].join(",");
+  // ---------- before and after sliders (case studies) ----------
+  // Drag anywhere on the picture (or use the arrow keys on its slider) to move
+  // the cut. The first one on a page shows itself off once, the first time it's
+  // well in view: a pixel cursor grabs the handle and drags it each way.
+  function setupCompare() {
+    const figs = Array.prototype.slice.call(document.querySelectorAll("[data-ba]"));
+    if (!figs.length) return;
+    figs.forEach(function (fig) {
+      const frame = fig.querySelector(".ba-frame"), range = fig.querySelector(".ba-range");
+      fig._set = function (p) { p = Math.max(0, Math.min(100, p)); fig.style.setProperty("--p", p.toFixed(2) + "%"); range.value = String(Math.round(p)); fig.classList.toggle("is-before", p > 88); fig.classList.toggle("is-after", p < 12); };
+      const touched = function () { fig._touched = true; };
+      const at = function (e) { const r = frame.getBoundingClientRect(); return (e.clientX - r.left) / r.width * 100; };
+      range.addEventListener("input", function () { touched(); fig._set(+range.value); });
+      frame.addEventListener("pointerdown", function (e) {
+        if (e.button) return;
+        touched(); fig.classList.add("is-drag");
+        // a touch only takes over once it's clearly sideways, so the page still scrolls
+        const x0 = e.clientX, y0 = e.clientY, mouse = e.pointerType === "mouse";
+        let live = mouse;
+        if (mouse) { e.preventDefault(); frame.setPointerCapture(e.pointerId); fig._set(at(e)); range.focus({ preventScroll: true }); }
+        const move = function (ev) {
+          if (!live) {
+            if (Math.abs(ev.clientY - y0) > 10) return end();
+            if (Math.abs(ev.clientX - x0) < 6) return;
+            live = true; try { frame.setPointerCapture(ev.pointerId); } catch (err) { /* already gone */ }
+          }
+          fig._set(at(ev));
+        };
+        const end = function (ev) {
+          if (ev && ev.type === "pointerup" && !live && Math.abs(ev.clientX - x0) < 6) fig._set(at(ev));   // a tap moves the cut there
+          fig.classList.remove("is-drag");
+          frame.removeEventListener("pointermove", move); frame.removeEventListener("pointerup", end); frame.removeEventListener("pointercancel", end);
+        };
+        frame.addEventListener("pointermove", move); frame.addEventListener("pointerup", end); frame.addEventListener("pointercancel", end);
+      });
+      fig._set(50);
+    });
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.webdriver || !("IntersectionObserver" in window)) return;
+    const first = figs[0];
+    const io = new IntersectionObserver(function (en) {
+      if (!en[0].isIntersecting) return;
+      io.disconnect();
+      if (!first._touched) wait(350).then(function () { return peek(first); });
+    }, { threshold: 0.6 });
+    io.observe(first);
+  }
+  async function peek(fig) {
+    const frame = fig.querySelector(".ba-frame"), c = makeCursor();
+    let p = 50;
+    const spot = function () { const r = frame.getBoundingClientRect(); return { x: r.left + r.width * p / 100 - 2, y: r.top + r.height * 0.52 }; };
+    const stop = function () { return fig._touched; };
+    const o = { x: window.innerWidth + 30, y: spot().y + 120 };
+    await tween(560, function (t) { if (stop()) return; const s = spot(), e = ease.inOut(t); put(c, o.x + (s.x - o.x) * e, quad(o.y, s.y - 60, s.y, e), 1); });
+    await tween(110, function (t) { if (stop()) return; const s = spot(); put(c, s.x, s.y, 1 - 0.14 * Math.sin(t * Math.PI / 2)); });
+    fig.classList.add("is-drag");
+    for (const [from, to, ms] of [[50, 18, 700], [18, 80, 1000], [80, 50, 650]]) {
+      await tween(ms, function (t) { if (stop()) return; p = from + (to - from) * ease.inOut(t); fig._set(p); const s = spot(); put(c, s.x, s.y, 0.86); });
+      if (!stop()) await wait(140);
+    }
+    fig.classList.remove("is-drag");
+    const s0 = spot();
+    await tween(420, function (t) { const e = ease.in(t); put(c, s0.x + (window.innerWidth + 40 - s0.x) * e, s0.y + 80 * e, stop() ? 0 : 1); });
+    c.remove();
+  }
+
   function setupScrollPull() {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.webdriver) return;
     if (!("IntersectionObserver" in window) || !CSS.supports("translate", "1px")) return;
@@ -1191,6 +1256,7 @@
     setupFavicon();
     renderIcons();
     setupScrollPull();
+    setupCompare();
     setupCursors();
     setupClock();
     setupNight();

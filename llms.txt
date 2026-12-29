@@ -31,6 +31,6 @@ Contact: toriola333@gmail.com · +234 816 629 5770 · https://www.charlestoriola
 - [NCrypt](https://www.charlestoriola.com/work/ncrypt): NCrypt, file sharing with in-browser AES-256-GCM encryption. By Charles Toriola.
 - [PDF to Slides](https://www.charlestoriola.com/work/pdf-to-slides): PDF to Slides turns reports, brochures and textbooks into PowerPoint decks. By Charles Toriola.
 - [PitchPerfectAI](https://www.charlestoriola.com/work/pitchperfectai): PitchPerfectAI turns an idea or a GitHub repo into an investor pitch deck, with an AI coach. Built solo by Charles Toriola.
-- [PrimeTEK SSC brand overhaul](https://www.charlestoriola.com/work/primetek-ssc): a complete brand overhaul for PrimeTEK Safety & Security Consultants, by Charles Toriola.
+- [PrimeTEK SSC rebrand](https://www.charlestoriola.com/work/primetek-ssc): the rebrand of PrimeTEK Safety & Security Consultants, from website to brand guide, company profile and capability statement, by Charles Toriola. With before and after comparisons.
 - [Wepluz School Manager](https://www.charlestoriola.com/work/school-management): Wepluz School Manager, a solo overhaul of the PHP and MySQL school management system Charles Toriola ran for 100+ schools.
 - [VATClear](https://www.charlestoriola.com/work/vatclear): VATClear, invoices, expenses and VAT for Nigerian SMEs. By Charles Toriola.
