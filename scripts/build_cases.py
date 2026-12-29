@@ -73,15 +73,16 @@ CASES = [
                ("Live", ext("https://primetekssc.com") + "<br>Before: " + ext("https://primetekssc.ng"))],
         sections=[
             ("The brief", """<p>PrimeTEK SSC works with national agencies and critical infrastructure on <span class="hl">intelligence, protection, security technology, training and defence innovation</span>. The audience is senior, careful and short on time.</p>
-<p>The first site looked like every defence site: near-black pages, stock soldiers, glowing code and “100% assured” progress bars. It said <span class="hl">serious</span>, but not what PrimeTEK does differently. The rebrand had to say that in one line.</p>"""),
-            ("Before &amp; after", """COMPARE:<p>The same company, the same wordmark and the same orange. Drag each picture to compare <span class="hl">primetekssc.ng</span>, the first site, with <span class="hl">primetekssc.com</span>, the new one.</p>"""),
+<p>I designed PrimeTEK's first site too. It looked like every defence site: near-black pages, stock soldiers, glowing code and “100% assured” progress bars. It said <span class="hl">serious</span>, but not what PrimeTEK does differently. The rebrand had to say that in one line.</p>"""),
+            ("Before &amp; after", """COMPARE:<p>I designed both: <span class="hl">primetekssc.ng</span>, the first site, and <span class="hl">primetekssc.com</span>, the rebrand. Same company, same wordmark, same orange. Drag each picture to compare.</p>"""),
             ("The system", """<p>Safety orange stops being an accent and becomes <span class="hl">the ground</span>: whole sections, the call to action, the cover of every document. Black and white do the rest.</p>
 <p>The mark is an eagle with the PrimeTEK P in its eye: watching, before acting. The services are grouped into <span class="hl">five pillars, each a two-word line</span>: Intelligence informs. Protection secures. Technology enables. Training prepares. Innovation advances. Buttons and separators are slanted like a slash, so even the small parts look like they're moving.</p>"""),
             ("Palette &amp; type", "PALETTE"),
             ("Voice", """<blockquote>Effective security begins with understanding the threat.</blockquote>
 <p>Plain words in place of doctrine. The old site opened with “mission-aligned solutions at the convergence of national security doctrine, applied engineering, intelligence operations, and advanced technology”. The new one says <span class="hl">“We find out what you face before we recommend anything.”</span></p>
 <p>The same idea runs the <span class="hl">Exposure check</span> on the site: ten plain questions about your organisation, a picture of your strengths and gaps, and three things to do first. Nothing you answer leaves your browser.</p>"""),
-            ("On paper", """<p>The brand guide, the company profile and the capability statement use the same system, so a pitch, a printed page and the website look like <span class="hl">one company</span>. The capability statement is four pages: the promise, the five pillars and the seven-step path from assessment to action, every service, and who PrimeTEK works for.</p>"""),
+            ("On paper", """<p>The company profile, the capability statement and the website use the same system, so a pitch, a printed page and the homepage look like <span class="hl">one company</span>. The brand guidelines that hold it together stay inside the company.</p>
+<p>The <span class="hl">company profile</span> runs to 35 landscape pages: who PrimeTEK is, its leadership, the five pillars and the path from assessment to action, then a page for every sector, from military and defence to schools and places of worship, and the Research &amp; Development division. The eagle and the orange slash carry it from cover to close. The <span class="hl">capability statement</span> is the four-page version: the promise, the pillars, every service, and who PrimeTEK works for.</p>"""),
             ("The result", """<p>PrimeTEK SSC already worked at a Tier-1 level with national agencies. The rebrand makes it <span class="hl">recognisable at a glance and clear in a sentence</span>, in every pitch, document and page.</p>"""),
         ],
         palette=[("Safety orange", "#ef5b00"), ("Near black", "#0f0e0d"), ("White", "#ffffff"), ("Warm grey", "#5a5550"), ("Stone", "#dcd8d3")],
@@ -95,6 +96,12 @@ CASES = [
                  ("primetekssc-path.webp", "From assessment to action: the seven-step path", False),
                  ("primetekssc-why.webp", "Why PrimeTEK? Six reasons, one line each", False),
                  ("primetekssc-cta.webp", "“Your security challenge is our starting point.”", True),
+                 ("primetekssc-profile-cover.webp", "Company profile: the cover", True),
+                 ("primetekssc-profile-who.webp", "Company profile: Who We Are, with the eagle", False),
+                 ("primetekssc-profile-path.webp", "Company profile: from assessment to action", False),
+                 ("primetekssc-profile-services.webp", "Company profile: the services", False),
+                 ("primetekssc-profile-military.webp", "Company profile: one page per sector, here Military & Defence", False),
+                 ("primetekssc-profile-why.webp", "Company profile: Why PrimeTEK?", True),
                  ("primetekssc-capability-1.webp", "Capability statement: the cover and the five pillars", True),
                  ("primetekssc-capability-2.webp", "Capability statement: every service, and who PrimeTEK works for", True)],
     ),
