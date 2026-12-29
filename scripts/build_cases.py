@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seo_meta import card_url, BASE, PERSON_ID, jsonld
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
-V = "202612270900"
+V = "202612291500"
 DRAW_V = "202612262100"
 EXT = '<span data-px="ext" data-scale="1.2" data-ink="#2f5bff"></span>'
 
@@ -62,30 +62,41 @@ CASES = [
     ),
     dict(
         slug="primetek-ssc", kind="brand", name="PrimeTEK SSC", short="PrimeTEK SSC",
-        title="PrimeTEK SSC brand overhaul",
-        kicker="Brand overhaul",
-        lede='A complete brand overhaul for <span class="hl">PrimeTEK Safety &amp; Security Consultants</span>, a Nigerian defence consultancy: precise, discreet and mission-focused.',
-        desc="Case study: a complete brand overhaul for PrimeTEK Safety & Security Consultants, by Charles Toriola.",
-        hero=dict(img="primetekssc-1.webp", alt="PrimeTEK SSC website hero: outlined orange type reading Safety & Security Consultants beside a defence montage"),
+        title="PrimeTEK SSC rebrand",
+        kicker="Rebrand",
+        lede='A rebrand for <span class="hl">PrimeTEK Safety &amp; Security Consultants</span>, a Nigerian defence consultancy: out of the dark, generic “defence tech” look and into safety orange, an eagle, and plain talk about threats.',
+        desc="Case study: the rebrand of PrimeTEK Safety & Security Consultants, from website to brand guide, company profile and capability statement, by Charles Toriola. With before and after comparisons.",
+        hero=dict(img="primetekssc-hero.webp", alt="PrimeTEK SSC website hero on safety orange: Effective security begins with understanding the threat, beside a silver eagle with the P mark in its eye"),
         facts=[("Client", "PrimeTEK Safety &amp; Security Consultants"),
                ("Sector", "Defence and security consultancy"),
-               ("Scope", "Logo and identity, brand guidelines, print and collateral, website design and build"),
-               ("Live", ext("https://primetekssc.com"))],
+               ("Scope", "Visual identity, brand guidelines, company profile, capability statement, website design and build"),
+               ("Live", ext("https://primetekssc.com") + "<br>Before: " + ext("https://primetekssc.ng"))],
         sections=[
-            ("The brief", """<p>PrimeTEK SSC works with national agencies and critical infrastructure on <span class="hl">military solutions, intelligence, cyber defence and risk</span>. The audience is senior, careful and short on time.</p>
-<p>The brand had to signal capability and discipline in seconds, without falling back on the usual padlocks and glowing circuit boards.</p>"""),
-            ("The system", """<p>A near-black canvas with <span class="hl">one safety-orange accent</span>. “Safety &amp; Security Consultants.” is set in outlined type, with a rotating <span class="hl">“Since 2012 · Defence Solutions”</span> seal and the years of experience front and centre.</p>
-<p>Section labels sit in braces ({Core capabilities}, {Our standards}), and the standards panel reads like a mission console: <span class="hl">“PTK‑SSC // Operational standards · All systems nominal.”</span> A giant PRIMETEK wordmark anchors the footer.</p>"""),
+            ("The brief", """<p>PrimeTEK SSC works with national agencies and critical infrastructure on <span class="hl">intelligence, protection, security technology, training and defence innovation</span>. The audience is senior, careful and short on time.</p>
+<p>The first site looked like every defence site: near-black pages, stock soldiers, glowing code and “100% assured” progress bars. It said <span class="hl">serious</span>, but not what PrimeTEK does differently. The rebrand had to say that in one line.</p>"""),
+            ("Before &amp; after", """COMPARE:<p>The same company, the same wordmark and the same orange. Drag each picture to compare <span class="hl">primetekssc.ng</span>, the first site, with <span class="hl">primetekssc.com</span>, the new one.</p>"""),
+            ("The system", """<p>Safety orange stops being an accent and becomes <span class="hl">the ground</span>: whole sections, the call to action, the cover of every document. Black and white do the rest.</p>
+<p>The mark is an eagle with the PrimeTEK P in its eye: watching, before acting. The services are grouped into <span class="hl">five pillars, each a two-word line</span>: Intelligence informs. Protection secures. Technology enables. Training prepares. Innovation advances. Buttons and separators are slanted like a slash, so even the small parts look like they're moving.</p>"""),
             ("Palette &amp; type", "PALETTE"),
-            ("Voice", """<blockquote>Mission-aligned solutions for complex threat environments.</blockquote>
-<p>Measured and exact. Claims are backed by structure rather than adjectives: <span class="hl">“Uncompromising on every front. Every PrimeTEK engagement is held to the same bar, without exception.”</span></p>"""),
-            ("The result", """<p>PrimeTEK SSC already worked at a Tier-1 level with national agencies. The new brand lets it <span class="hl">look that way too</span>, in every pitch, document and page of the website.</p>"""),
+            ("Voice", """<blockquote>Effective security begins with understanding the threat.</blockquote>
+<p>Plain words in place of doctrine. The old site opened with “mission-aligned solutions at the convergence of national security doctrine, applied engineering, intelligence operations, and advanced technology”. The new one says <span class="hl">“We find out what you face before we recommend anything.”</span></p>
+<p>The same idea runs the <span class="hl">Exposure check</span> on the site: ten plain questions about your organisation, a picture of your strengths and gaps, and three things to do first. Nothing you answer leaves your browser.</p>"""),
+            ("On paper", """<p>The brand guide, the company profile and the capability statement use the same system, so a pitch, a printed page and the website look like <span class="hl">one company</span>. The capability statement is four pages: the promise, the five pillars and the seven-step path from assessment to action, every service, and who PrimeTEK works for.</p>"""),
+            ("The result", """<p>PrimeTEK SSC already worked at a Tier-1 level with national agencies. The rebrand makes it <span class="hl">recognisable at a glance and clear in a sentence</span>, in every pitch, document and page.</p>"""),
         ],
-        palette=[("Black", "#0e0e0e"), ("Safety orange", "#ef5b00"), ("White", "#ffffff"), ("Steel", "#454545")],
-        fonts=["Onest · display", "Inter Tight · text"],
-        gallery=[("primetekssc-about.webp", "About: 14 years of defence expertise as one bold number", False),
-                 ("primetekssc-3.webp", "Operational portfolio with a vertical project index", False),
-                 ("primetekssc-4.webp", "Footer: contact up top, the PRIMETEK wordmark underneath", True)],
+        palette=[("Safety orange", "#ef5b00"), ("Near black", "#0f0e0d"), ("White", "#ffffff"), ("Warm grey", "#5a5550"), ("Stone", "#dcd8d3")],
+        fonts=["PrimeTEK Display · headlines", "DM Sans · text"],
+        compare=[("primetekssc-hero-before.webp", "primetekssc-hero.webp", "Home page: dark and outlined, then orange and the eagle", "desk"),
+                 ("primetekssc-phone-before.webp", "primetekssc-phone-after.webp", "On a phone", "phone"),
+                 ("primetekssc-services-before.webp", "primetekssc-services-after.webp", "Services: photo cards, then five pillars in a row", "desk"),
+                 ("primetekssc-sectors-before.webp", "primetekssc-sectors-after.webp", "A grid of capability icons, then who PrimeTEK works for", "desk"),
+                 ("primetekssc-close-before.webp", "primetekssc-close-after.webp", "The footer: the name in white, then the full wordmark in orange", "desk")],
+        gallery=[("primetekssc-quiz.webp", "The Exposure check: ten plain questions, answered in the browser", True),
+                 ("primetekssc-path.webp", "From assessment to action: the seven-step path", False),
+                 ("primetekssc-why.webp", "Why PrimeTEK? Six reasons, one line each", False),
+                 ("primetekssc-cta.webp", "“Your security challenge is our starting point.”", True),
+                 ("primetekssc-capability-1.webp", "Capability statement: the cover and the five pillars", True),
+                 ("primetekssc-capability-2.webp", "Capability statement: every service, and who PrimeTEK works for", True)],
     ),
     dict(
         slug="hengtai-raytech", kind="brand", name="Hengtai Raytech", short="Hengtai Raytech",
@@ -304,6 +315,25 @@ def hero_html(c):
     return '<figure class="case-hero" style="margin:0"><img src="/assets/img/cases/%s" width="1200" height="750" alt="%s"></figure>' % (h["img"], html.escape(h["alt"]))
 
 
+def compare_html(c):
+    """Before/after sliders: the before image is clipped from the right; a range input moves the cut."""
+    figs = []
+    for before, after, cap, kind in c["compare"]:
+        w, h = (390, 844) if kind == "phone" else (1200, 750)
+        figs.append(
+            '      <figure class="ba%s" data-ba>\n'
+            '        <div class="ba-frame">\n'
+            '          <img class="ba-after" src="/assets/img/cases/%s" width="%d" height="%d" alt="After: %s" loading="lazy">\n'
+            '          <div class="ba-before"><img src="/assets/img/cases/%s" width="%d" height="%d" alt="Before: %s" loading="lazy"></div>\n'
+            '          <span class="ba-tag ba-tag-before" aria-hidden="true">Before</span><span class="ba-tag ba-tag-after" aria-hidden="true">After</span>\n'
+            '          <span class="ba-handle" aria-hidden="true"><i></i></span>\n'
+            '          <input class="ba-range" type="range" min="0" max="100" value="50" aria-label="%s: drag to compare before and after">\n'
+            '        </div>\n'
+            '        <figcaption>%s</figcaption>\n'
+            '      </figure>' % (" ba-phone" if kind == "phone" else "", after, w, h, html.escape(cap), before, w, h, html.escape(cap), html.escape(cap), html.escape(cap)))
+    return '\n    <div class="case-compare">\n%s\n    </div>' % "\n".join(figs)
+
+
 def section_body(c, body):
     if body == "PALETTE":
         sw = "".join('<div class="swatch"><i style="--c:%s"></i><span>%s<code>%s</code></span></div>' % (hx, n, hx) for n, hx in c["palette"])
@@ -324,7 +354,12 @@ def page(c):
     facts = "\n".join('      <div><dt>%s</dt><dd>%s</dd></div>' % f for f in fl)
     secs = []
     for k, (h2, body) in enumerate(c["sections"]):
+        cmp = body.startswith("COMPARE:")
+        if cmp:
+            body = body[len("COMPARE:"):]
         secs.append('    <section class="case-sec">\n      <h2><small>%02d</small>%s</h2>\n      <div>\n%s\n      </div>\n    </section>' % (k + 1, h2, section_body(c, body)))
+        if cmp:
+            secs.append(compare_html(c))
     gal = ""
     if c.get("gallery"):
         figs = "\n".join('      <figure%s><img src="/assets/img/cases/%s" width="1200" height="750" alt="%s" loading="lazy"><figcaption>%s</figcaption></figure>' % (
